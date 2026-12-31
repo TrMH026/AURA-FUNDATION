@@ -607,6 +607,31 @@ export function NewsTab({
   );
 }
 
+const EMPTY_PARTNER_FORM = {
+  id: '',
+  name: '',
+  category: '',
+  description: '',
+  websiteUrl: '',
+  logoUrl: '',
+  projectId: '',
+  startDate: '',
+  endDate: '',
+  verifiedDate: '',
+  permissionRef: '',
+  recognitionAuthorized: false,
+};
+
+const PARTNERSHIP_TYPES = [
+  'Funding Partner',
+  'Implementing Partner',
+  'Corporate CSR Partner',
+  'Government Body',
+  'University or Research Partner',
+  'In-Kind Donor',
+  'Media Partner',
+];
+
 /* ============================================================================
  * 8. GOVERNANCE: LEGAL PROFILE, EXEC COMMITTEE, PAYMENTS, POLICIES & PARTNERS
  * ========================================================================== */
@@ -615,6 +640,9 @@ export function GovernanceTab({
   setLegalDraft,
   policies,
   partners,
+  projects,
+  uploads,
+  uploadFileToServer,
   adminFetch,
   setStatusMsg,
   setErrMsg,
@@ -623,6 +651,9 @@ export function GovernanceTab({
   setLegalDraft: React.Dispatch<React.SetStateAction<LegalProfile | null>>;
   policies: PolicyItem[];
   partners: PartnerItem[];
+  projects: Project[];
+  uploads: UploadedFileItem[];
+  uploadFileToServer: (file: File, kind: 'image' | 'pdf') => Promise<UploadedFileItem>;
   adminFetch: AdminFetchFn;
   setStatusMsg: (msg: string | null) => void;
   setErrMsg: (msg: string | null) => void;
@@ -637,14 +668,7 @@ export function GovernanceTab({
     summary: '',
   });
 
-  const [partnerForm, setPartnerForm] = useState({
-    id: '',
-    name: '',
-    category: 'Institutional Partner',
-    description: '',
-    websiteUrl: '',
-    recognitionAuthorized: true,
-  });
+  const [partnerForm, setPartnerForm] = useState(EMPTY_PARTNER_FORM);
 
   const policyFormRef = useRef<HTMLFormElement>(null);
   const partnerFormRef = useRef<HTMLFormElement>(null);
@@ -1070,7 +1094,7 @@ export function GovernanceTab({
 
       {/* Partners CRUD */}
       <div className="bg-white border border-[#DCE8E2] rounded-lg p-6 space-y-4">
-        <h3 className="font-serif text-xl text-[#153B3A]">Authorized Partners ({partners.length})</h3>
+        <h3 className="font-serif text-xl text-[#153B3A]">Partners ({partners.length})</h3>
         {partners.length > 0 && (
           <div className="divide-y divide-[#DCE8E2] border border-[#DCE8E2] rounded-md">
             {partners.map((pt) => (
@@ -1078,21 +1102,14 @@ export function GovernanceTab({
                 <div>
                   <div className="font-semibold text-[#153B3A]">{pt.name}</div>
                   <div className="text-xs text-[#536765]">
-                    {pt.category} · {pt.recognitionAuthorized ? 'Published' : 'Hidden'} {pt.websiteUrl ? `· ${pt.websiteUrl}` : ''}
+                    {pt.category} · {pt.recognitionAuthorized ? 'Published' : 'Hidden'} {pt.projectId ? `· ${pt.projectId}` : ''} {pt.websiteUrl ? `· ${pt.websiteUrl}` : ''}
                   </div>
                 </div>
                 <div className="flex items-center gap-3 text-xs font-semibold">
                   <button
                     type="button"
                     onClick={() => {
-                      setPartnerForm({
-                        id: pt.id,
-                        name: pt.name,
-                        category: pt.category,
-                        description: pt.description,
-                        websiteUrl: pt.websiteUrl,
-                        recognitionAuthorized: pt.recognitionAuthorized,
-                      });
+                      setPartnerForm({ ...pt, projectId: pt.projectId || '', permissionRef: pt.permissionRef || '' });
                       setTimeout(() => partnerFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 30);
                     }}
                     className="text-[#007F78] hover:underline cursor-pointer"
@@ -1128,15 +1145,8 @@ export function GovernanceTab({
                 method: 'POST',
                 body: JSON.stringify(partnerForm),
               });
-              setStatusMsg('Saved authorized partner.');
-              setPartnerForm({
-                id: '',
-                name: '',
-                category: 'Institutional Partner',
-                description: '',
-                websiteUrl: '',
-                recognitionAuthorized: true,
-              });
+              setStatusMsg(partnerForm.recognitionAuthorized ? 'Partner saved and shown on the public site.' : 'Partner saved. It is hidden from the public site.');
+              setPartnerForm(EMPTY_PARTNER_FORM);
             } catch (err) {
               setErrMsg(err instanceof Error ? err.message : 'Partner save failed.');
             }
@@ -1145,54 +1155,157 @@ export function GovernanceTab({
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="text-xs font-semibold text-[#153B3A]">
-              {partnerForm.id ? 'Edit Partner' : 'Add Authorized Partner'}
+              {partnerForm.id ? 'Edit Partner' : 'Add Partner'}
             </div>
             {partnerForm.id && (
               <button
                 type="button"
-                onClick={() =>
-                  setPartnerForm({
-                    id: '',
-                    name: '',
-                    category: 'Institutional Partner',
-                    description: '',
-                    websiteUrl: '',
-                    recognitionAuthorized: true,
-                  })
-                }
+                onClick={() => setPartnerForm(EMPTY_PARTNER_FORM)}
                 className="text-xs font-semibold text-[#536765] hover:underline cursor-pointer"
               >
                 Cancel Edit
               </button>
             )}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              required
-              placeholder="Authorized Partner Name *"
-              value={partnerForm.name}
-              onChange={(e) => setPartnerForm({ ...partnerForm, name: e.target.value })}
-              className="px-3 py-2 text-sm border border-[#DCE8E2] rounded-md bg-white"
-            />
-            <input
-              placeholder="Category"
-              value={partnerForm.category}
-              onChange={(e) => setPartnerForm({ ...partnerForm, category: e.target.value })}
-              className="px-3 py-2 text-sm border border-[#DCE8E2] rounded-md bg-white"
-            />
-            <input
-              placeholder="Official Website (https://...)"
-              value={partnerForm.websiteUrl}
-              onChange={(e) => setPartnerForm({ ...partnerForm, websiteUrl: e.target.value })}
-              className="px-3 py-2 text-sm border border-[#DCE8E2] rounded-md bg-white"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="partner-name" className="block text-xs font-semibold text-[#153B3A] mb-1">
+                Partner Name *
+              </label>
+              <input
+                id="partner-name"
+                required
+                value={partnerForm.name}
+                onChange={(e) => setPartnerForm({ ...partnerForm, name: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-[#DCE8E2] rounded-md bg-white"
+              />
+            </div>
+            <div>
+              <label htmlFor="partner-category" className="block text-xs font-semibold text-[#153B3A] mb-1">
+                Partnership Type *
+              </label>
+              <input
+                id="partner-category"
+                required
+                list="partnership-types"
+                value={partnerForm.category}
+                onChange={(e) => setPartnerForm({ ...partnerForm, category: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-[#DCE8E2] rounded-md bg-white"
+              />
+            </div>
+            <div>
+              <label htmlFor="partner-websiteUrl" className="block text-xs font-semibold text-[#153B3A] mb-1">
+                Official Website
+              </label>
+              <input
+                id="partner-websiteUrl"
+                type="url"
+                placeholder="https://..."
+                value={partnerForm.websiteUrl}
+                onChange={(e) => setPartnerForm({ ...partnerForm, websiteUrl: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-[#DCE8E2] rounded-md bg-white"
+              />
+            </div>
+            <div>
+              <label htmlFor="partner-projectId" className="block text-xs font-semibold text-[#153B3A] mb-1">
+                Supported Project
+              </label>
+              <select
+                id="partner-projectId"
+                value={partnerForm.projectId}
+                onChange={(e) => setPartnerForm({ ...partnerForm, projectId: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-[#DCE8E2] rounded-md bg-white"
+              >
+                <option value="">Whole foundation</option>
+                {projects.map((p) => (
+                  <option key={p.projectId} value={p.projectId}>
+                    {p.projectId}: {p.titleEn}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="partner-startDate" className="block text-xs font-semibold text-[#153B3A] mb-1">
+                Start Date
+              </label>
+              <input
+                id="partner-startDate"
+                type="date"
+                value={partnerForm.startDate}
+                onChange={(e) => setPartnerForm({ ...partnerForm, startDate: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-[#DCE8E2] rounded-md bg-white"
+              />
+            </div>
+            <div>
+              <label htmlFor="partner-endDate" className="block text-xs font-semibold text-[#153B3A] mb-1">
+                End Date (empty if ongoing)
+              </label>
+              <input
+                id="partner-endDate"
+                type="date"
+                value={partnerForm.endDate}
+                onChange={(e) => setPartnerForm({ ...partnerForm, endDate: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-[#DCE8E2] rounded-md bg-white"
+              />
+            </div>
           </div>
-          <input
-            placeholder="Partnership Description"
-            value={partnerForm.description}
-            onChange={(e) => setPartnerForm({ ...partnerForm, description: e.target.value })}
-            className="w-full px-3 py-2 text-sm border border-[#DCE8E2] rounded-md bg-white"
+          <datalist id="partnership-types">
+            {PARTNERSHIP_TYPES.map((t) => (
+              <option key={t} value={t} />
+            ))}
+          </datalist>
+          <MediaPickerField
+            id="partner-logo"
+            label="Logo"
+            kind="image"
+            value={partnerForm.logoUrl}
+            uploads={uploads}
+            onChange={(logoUrl) => setPartnerForm((f) => ({ ...f, logoUrl }))}
+            onUploadFile={uploadFileToServer}
           />
+            <div>
+              <label htmlFor="partner-description" className="block text-xs font-semibold text-[#153B3A] mb-1">
+                Short Description
+              </label>
+              <input
+                id="partner-description"
+                maxLength={400}
+                value={partnerForm.description}
+                onChange={(e) => setPartnerForm({ ...partnerForm, description: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-[#DCE8E2] rounded-md bg-white"
+              />
+            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="partner-permissionRef" className="block text-xs font-semibold text-[#153B3A] mb-1">
+                Written Permission: Where Is It Filed?
+              </label>
+              <input
+                id="partner-permissionRef"
+                required={partnerForm.recognitionAuthorized}
+                placeholder="Letter of 12 Dec 2026, folder P-04"
+                aria-describedby="partner-permission-help"
+                value={partnerForm.permissionRef}
+                onChange={(e) => setPartnerForm({ ...partnerForm, permissionRef: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-[#DCE8E2] rounded-md bg-white"
+              />
+            </div>
+            <div>
+              <label htmlFor="partner-verifiedDate" className="block text-xs font-semibold text-[#153B3A] mb-1">
+                Date Partnership Was Checked
+              </label>
+              <input
+                id="partner-verifiedDate"
+                type="date"
+                value={partnerForm.verifiedDate}
+                onChange={(e) => setPartnerForm({ ...partnerForm, verifiedDate: e.target.value })}
+                className="w-full px-3 py-2 text-sm border border-[#DCE8E2] rounded-md bg-white"
+              />
+            </div>
+          </div>
+          <p id="partner-permission-help" className="text-xs text-[#536765]">
+            Permission details stay in this panel. Do not upload the letter to the Media Library: files there have public links.
+          </p>
           <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#153B3A] cursor-pointer">
             <input
               type="checkbox"
@@ -1200,14 +1313,14 @@ export function GovernanceTab({
               onChange={(e) => setPartnerForm({ ...partnerForm, recognitionAuthorized: e.target.checked })}
               className="w-4 h-4 accent-[#007F78]"
             />
-            <span>Authorized for Public Partner Listing</span>
+            <span>Show on the public site (needs the partner's written permission)</span>
           </label>
           <div>
             <button
               type="submit"
               className="px-5 py-2 text-xs font-semibold text-white bg-[#007F78] rounded-md cursor-pointer"
             >
-              {partnerForm.id ? 'Update Partner' : 'Publish Verified Partner'}
+              {partnerForm.id ? 'Update Partner' : 'Save Partner'}
             </button>
           </div>
         </form>

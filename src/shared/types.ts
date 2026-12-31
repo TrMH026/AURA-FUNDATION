@@ -382,7 +382,14 @@ export interface PartnerItem {
   recognitionAuthorized: boolean;
   description: string;
   websiteUrl: string;
+  /** Date staff checked the partnership; empty until someone does. */
   verifiedDate: string;
+  logoUrl: string;
+  projectId: string | null;
+  startDate: string;
+  endDate: string;
+  /** Where the partner's written permission is filed. Governance staff only, never sent to the public site. */
+  permissionRef?: string;
 }
 
 export interface FundingOpportunity {

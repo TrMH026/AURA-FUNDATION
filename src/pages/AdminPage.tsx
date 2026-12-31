@@ -1408,6 +1408,9 @@ export function AdminPage() {
               setLegalDraft={setLegalDraft}
               policies={data.policies}
               partners={data.partners}
+              projects={data.projects}
+              uploads={uploads}
+              uploadFileToServer={uploadFileToServer}
               adminFetch={adminFetch}
               setStatusMsg={setStatusMsg}
               setErrMsg={setErrMsg}

@@ -95,6 +95,7 @@ import {
   convertToBdt,
   formatDonationReference,
   getActiveHeroSlides,
+  getPartnerInputError,
   isSafeUrl,
   normalizeWhatsappUrl,
   sumApprovedVolunteerHours,
@@ -1457,7 +1458,7 @@ app.get('/api/admin/dashboard', requireAuth, (req: AuthedRequest, res) => {
     documents: listDocuments(can('documents')),
     policies: listPolicies(),
     news: listNews(false),
-    partners: listPartners(false),
+    partners: listPartners(!can('governance')),
     legal: getLegalProfile(),
     funding: can('funding') ? listFundingOpportunities() : [],
     submissions: can('submissions') ? listSubmissions() : [],
@@ -2363,68 +2364,64 @@ app.delete('/api/admin/policies/:id', requireAuth, requireModulePermission('gove
 // --- Partners ---
 app.post('/api/admin/partners', requireAuth, requireModulePermission('governance'), (req: AuthedRequest, res) => {
   const b = req.body || {};
-  const name = sanitizeText(b.name, 140);
-  const websiteUrl = sanitizeText(b.websiteUrl, 240);
-  if (!name) {
-    res.status(400).json({ error: 'Partner name is required.' });
-    return;
-  }
-  if (websiteUrl && !isSafeUrl(websiteUrl)) {
-    res.status(400).json({ error: 'Partner website must be a valid http/https URL.' });
+  const partner = {
+    name: sanitizeText(b.name, 140),
+    websiteUrl: sanitizeText(b.websiteUrl, 240),
+    logoUrl: sanitizeText(b.logoUrl, 300),
+    startDate: sanitizeText(b.startDate, 20),
+    endDate: sanitizeText(b.endDate, 20),
+    verifiedDate: sanitizeText(b.verifiedDate, 20),
+    permissionRef: sanitizeText(b.permissionRef, 240),
+    recognitionAuthorized: b.recognitionAuthorized === true,
+  };
+  const projectId = sanitizeText(b.projectId, 60) || null;
+  const error =
+    getPartnerInputError(partner) || (projectId && !getProjectById(projectId) ? 'Selected project was not found.' : null);
+  if (error) {
+    res.status(400).json({ error });
     return;
   }
   const id = sanitizeText(b.id, 60) || generateSafeId('PRT');
-  const today = new Date().toISOString().slice(0, 10);
   db.prepare(`
-    INSERT INTO partners (id, name, category, recognition_authorized, description, website_url, verified_date)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO partners (
+      id, name, category, recognition_authorized, description, website_url, verified_date,
+      logo_url, project_id, start_date, end_date, permission_ref
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       name = excluded.name,
       category = excluded.category,
       recognition_authorized = excluded.recognition_authorized,
       description = excluded.description,
       website_url = excluded.website_url,
-      verified_date = excluded.verified_date
+      verified_date = excluded.verified_date,
+      logo_url = excluded.logo_url,
+      project_id = excluded.project_id,
+      start_date = excluded.start_date,
+      end_date = excluded.end_date,
+      permission_ref = excluded.permission_ref
   `).run(
     id,
-    name,
+    partner.name,
     sanitizeText(b.category, 80) || 'Institutional Partner',
-    b.recognitionAuthorized === false ? 0 : 1,
+    partner.recognitionAuthorized ? 1 : 0,
     sanitizeText(b.description, 400),
-    websiteUrl,
-    today,
+    partner.websiteUrl,
+    partner.verifiedDate,
+    partner.logoUrl,
+    projectId,
+    partner.startDate,
+    partner.endDate,
+    partner.permissionRef,
   );
-  writeAuditLog(req.adminUser!.email, req.adminUser!.role, 'SAVE_PARTNER', 'partners', id, `Saved verified partner: ${name}`);
+  writeAuditLog(
+    req.adminUser!.email,
+    req.adminUser!.role,
+    'SAVE_PARTNER',
+    'partners',
+    id,
+    `Saved partner (${partner.recognitionAuthorized ? 'public' : 'hidden'}): ${partner.name}`,
+  );
   res.status(201).json({ partners: listPartners(false) });
-});
-
-app.put('/api/admin/partners/:id', requireAuth, requireModulePermission('governance'), (req: AuthedRequest, res) => {
-  const id = sanitizeText(req.params.id, 60);
-  const b = req.body || {};
-  const name = sanitizeText(b.name, 140);
-  const websiteUrl = sanitizeText(b.websiteUrl, 240);
-  if (!name) {
-    res.status(400).json({ error: 'Partner name is required.' });
-    return;
-  }
-  if (websiteUrl && !isSafeUrl(websiteUrl)) {
-    res.status(400).json({ error: 'Partner website must be a valid http/https URL.' });
-    return;
-  }
-  db.prepare(`
-    UPDATE partners
-    SET name = ?, category = ?, recognition_authorized = ?, description = ?, website_url = ?
-    WHERE id = ?
-  `).run(
-    name,
-    sanitizeText(b.category, 80) || 'Institutional Partner',
-    b.recognitionAuthorized === false ? 0 : 1,
-    sanitizeText(b.description, 400),
-    websiteUrl,
-    id,
-  );
-  writeAuditLog(req.adminUser!.email, req.adminUser!.role, 'UPDATE_PARTNER', 'partners', id, `Updated partner: ${name}`);
-  res.json({ partners: listPartners(false) });
 });
 
 app.delete('/api/admin/partners/:id', requireAuth, requireModulePermission('governance'), (req: AuthedRequest, res) => {

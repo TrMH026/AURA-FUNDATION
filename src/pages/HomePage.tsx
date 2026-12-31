@@ -9,6 +9,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { isSafeUrl } from '../shared/auraLogic';
 import { DEVELOPMENT_STEPS, UI_COPY } from '../i18n/translations';
 import { computeCampaignSummary, formatCurrencyBdt } from '../shared/auraLogic';
 import { SafeImage } from '../components/SafeImage';
@@ -758,17 +759,32 @@ export function HomePage() {
                 </button>
               </div>
             ) : (
-              <ul className="divide-y divide-[#DCE8E2] border border-[#DCE8E2] rounded-lg">
-                {partners.map((p) => (
-                  <li key={p.id} className="p-4 space-y-1">
-                    <div className="text-sm font-semibold text-[#153B3A]">{p.name}</div>
-                    <div className="text-xs text-[#536765]">
-                      {p.category} · Verified {p.verifiedDate}
-                    </div>
-                    <p className="text-xs text-[#536765]">{p.description}</p>
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  {partners.slice(0, 6).map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/partners')}
+                        className="w-full h-full min-h-28 p-3 flex flex-col items-center justify-center gap-2 bg-white border border-[#DCE8E2] hover:border-[#007F78] rounded-lg cursor-pointer"
+                      >
+                        {p.logoUrl && isSafeUrl(p.logoUrl) && (
+                          <img src={p.logoUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="h-14 w-full object-contain" />
+                        )}
+                        <span className="text-xs font-semibold text-[#153B3A] text-center break-words">{p.name}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => navigate('/partners')}
+                  className="text-xs font-semibold text-[#007F78] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <span>{lang === 'bn' ? 'সকল অংশীদার দেখুন' : 'See all partners'}</span>
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                </button>
+              </>
             )}
           </div>
 

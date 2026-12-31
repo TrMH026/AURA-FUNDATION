@@ -496,6 +496,11 @@ export function initializeDatabase(): void {
     "ALTER TABLE news_items ADD COLUMN photo_date TEXT NOT NULL DEFAULT ''",
     'ALTER TABLE news_items ADD COLUMN consent_recorded INTEGER NOT NULL DEFAULT 1',
     'ALTER TABLE news_items ADD COLUMN is_illustration INTEGER NOT NULL DEFAULT 0',
+    "ALTER TABLE partners ADD COLUMN logo_url TEXT NOT NULL DEFAULT ''",
+    'ALTER TABLE partners ADD COLUMN project_id TEXT',
+    "ALTER TABLE partners ADD COLUMN start_date TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE partners ADD COLUMN end_date TEXT NOT NULL DEFAULT ''",
+    "ALTER TABLE partners ADD COLUMN permission_ref TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE policies ADD COLUMN approval_date TEXT NOT NULL DEFAULT ''",
     'ALTER TABLE donations ADD COLUMN exchange_rate_used REAL DEFAULT 1',
     'ALTER TABLE donations ADD COLUMN is_zakat INTEGER NOT NULL DEFAULT 0',
@@ -1973,8 +1978,8 @@ export function listNews(publishedOnly = false): NewsItem[] {
 
 export function listPartners(authorizedOnly = true): PartnerItem[] {
   const sql = authorizedOnly
-    ? 'SELECT * FROM partners WHERE recognition_authorized = 1 ORDER BY verified_date DESC'
-    : 'SELECT * FROM partners ORDER BY verified_date DESC';
+    ? 'SELECT * FROM partners WHERE recognition_authorized = 1 ORDER BY name'
+    : 'SELECT * FROM partners ORDER BY name';
   const rows = db.prepare(sql).all() as Array<Record<string, unknown>>;
   return rows.map((r) => ({
     id: String(r.id),
@@ -1984,6 +1989,11 @@ export function listPartners(authorizedOnly = true): PartnerItem[] {
     description: String(r.description),
     websiteUrl: String(r.website_url),
     verifiedDate: String(r.verified_date),
+    logoUrl: String(r.logo_url),
+    projectId: r.project_id ? String(r.project_id) : null,
+    startDate: String(r.start_date),
+    endDate: String(r.end_date),
+    ...(authorizedOnly ? {} : { permissionRef: String(r.permission_ref) }),
   }));
 }
 

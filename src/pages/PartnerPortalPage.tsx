@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Briefcase, CheckCircle2, Download, FileText, Image as ImageIcon } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { PartnerCard } from '../components/PartnerCard';
 import { isSafeUrl } from '../shared/auraLogic';
 import { NakshiKanthaDivider } from '../components/NakshiKanthaDivider';
 
@@ -8,6 +9,7 @@ export function PartnerPortalPage() {
   const { bootstrap, lang, navigate } = useApp();
   const documents = bootstrap?.documents || [];
   const legal = bootstrap?.legal;
+  const partners = bootstrap?.partners || [];
 
   const partnerDocs = documents.filter((d) =>
     ['Organizational Profile', 'Project Proposals', 'Annual Reports'].includes(d.category),
@@ -76,6 +78,19 @@ export function PartnerPortalPage() {
           </p>
         </div>
       </section>
+
+      {partners.length > 0 && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 space-y-4">
+          <h2 className="editorial-headline text-2xl font-bold text-[#153B3A]">
+            {lang === 'bn' ? 'আমাদের অংশীদার' : 'Our Partners'}
+          </h2>
+          <ul className="grid grid-cols-1 md:grid-cols-2 gap-x-8 border-y border-[#DCE8E2]">
+            {partners.map((p) => (
+              <PartnerCard key={p.id} partner={p} />
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 grid grid-cols-1 lg:grid-cols-12 gap-10">
         {/* Left 6 Cols: Downloadable Kits & Concept Notes */}

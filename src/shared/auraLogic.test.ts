@@ -21,6 +21,7 @@ import {
   escapeCsvCell,
   formatDonationReference,
   getActiveHeroSlides,
+  getPartnerInputError,
   isSafeUrl,
   normalizeWhatsappUrl,
   redactPiiForAi,
@@ -498,4 +499,22 @@ test('buildSocialConnectItems builds email, whatsapp, and verified social media 
   );
 });
 
-
+test('getPartnerInputError blocks publishing without written permission and rejects bad links or dates', () => {
+  const ok = {
+    name: 'Partner',
+    websiteUrl: 'https://example.org',
+    logoUrl: '/uploads/img-1.png',
+    startDate: '2026-01-01',
+    endDate: '',
+    verifiedDate: '',
+    recognitionAuthorized: true,
+    permissionRef: 'Letter P-04',
+  };
+  assert.equal(getPartnerInputError(ok), null);
+  assert.match(getPartnerInputError({ ...ok, permissionRef: '' })!, /permission/);
+  assert.equal(getPartnerInputError({ ...ok, permissionRef: '', recognitionAuthorized: false }), null);
+  assert.ok(getPartnerInputError({ ...ok, websiteUrl: 'javascript:alert(1)' }));
+  assert.ok(getPartnerInputError({ ...ok, logoUrl: 'data:image/svg+xml,x' }));
+  assert.ok(getPartnerInputError({ ...ok, endDate: '2025-12-31' }));
+  assert.ok(getPartnerInputError({ ...ok, startDate: '01.01.2026' }));
+});

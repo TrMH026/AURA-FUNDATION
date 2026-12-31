@@ -821,3 +821,28 @@ export function buildSocialConnectItems(
   return items;
 }
 
+/** Returns the reason a partner record cannot be saved, or null when it is fine. */
+export function getPartnerInputError(p: {
+  name: string;
+  websiteUrl: string;
+  logoUrl: string;
+  startDate: string;
+  endDate: string;
+  verifiedDate: string;
+  recognitionAuthorized: boolean;
+  permissionRef: string;
+}): string | null {
+  if (!p.name) return 'Partner name is required.';
+  if (p.websiteUrl && !(isSafeUrl(p.websiteUrl) && /^https?:\/\//i.test(p.websiteUrl))) {
+    return 'Partner website must start with https:// or http://.';
+  }
+  if (!isSafeUrl(p.logoUrl) || /^mailto:/i.test(p.logoUrl)) return 'Partner logo must be an uploaded image or an https:// address.';
+  for (const date of [p.startDate, p.endDate, p.verifiedDate]) {
+    if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) return 'Dates must be in YYYY-MM-DD format.';
+  }
+  if (p.startDate && p.endDate && p.endDate < p.startDate) return 'End date cannot be before the start date.';
+  if (p.recognitionAuthorized && !p.permissionRef) {
+    return 'Record where the written permission is filed before publishing this partner.';
+  }
+  return null;
+}

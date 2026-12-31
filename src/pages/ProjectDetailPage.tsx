@@ -9,6 +9,7 @@ import {
   formatCurrencyBdt,
   isSafeUrl,
 } from '../shared/auraLogic';
+import { PartnerCard } from '../components/PartnerCard';
 import { EditorialPhotoFigure } from '../components/EditorialPhotoFigure';
 import { ScrollRevealProgress } from '../components/ScrollReveal';
 
@@ -25,6 +26,8 @@ export function ProjectDetailPage({ projectId }: { projectId: string }) {
   const [qrData, setQrData] = useState<{ verifyUrl: string; qrSvg: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const projectPartners = (bootstrap?.partners || []).filter((p) => p.projectId === projectId);
 
   useEffect(() => {
     let active = true;
@@ -508,6 +511,17 @@ export function ProjectDetailPage({ projectId }: { projectId: string }) {
               </div>
             </dl>
           </div>
+
+          {projectPartners.length > 0 && (
+            <div className="border border-[#DCE8E2] rounded-lg pt-6">
+              <h2 className="font-serif text-xl text-[#153B3A] px-4">{lang === 'bn' ? 'প্রকল্পের অংশীদার' : 'Project Partners'}</h2>
+              <ul className="divide-y divide-[#DCE8E2]">
+                {projectPartners.map((p) => (
+                  <PartnerCard key={p.id} partner={p} showProject={false} />
+                ))}
+              </ul>
+            </div>
+          )}
 
           {documents.length > 0 && (
             <div className="border border-[#DCE8E2] rounded-lg p-6 space-y-3">
