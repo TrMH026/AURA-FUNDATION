@@ -1,0 +1,8 @@
+{
+  "name": "AURA Foundation — Action for Unity, Rights & Advancement Foundation",
+  "description": "Official digital headquarters, project tracking, financial transparency portal, institutional verification, and secure donation platform for Action for Unity, Rights & Advancement Foundation (AURA Foundation) in Bangladesh.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
