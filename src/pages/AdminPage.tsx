@@ -102,6 +102,7 @@ interface AdminDashboardData {
   };
   users?: AdminUser[];
   backups?: BackupStatus;
+  temporaryStorage?: boolean;
 }
 
 const ADMIN_TABS: Array<{ id: AdminModule; label: string }> = [
@@ -695,6 +696,11 @@ export function AdminPage() {
 
         {/* Active Admin Module */}
         <div className="lg:col-span-9 space-y-6">
+          {data?.temporaryStorage && (
+            <div role="alert" className="p-3.5 bg-red-50 border border-red-200 rounded-md text-sm text-red-800">
+              <strong>Do not enter real records yet.</strong> This server has no permanent storage, so everything entered here is lost when it restarts. Set GCS_BUCKET first.
+            </div>
+          )}
           {statusMsg && (
             <div role="status" className="p-3.5 bg-white border border-[#42B86B] rounded-md text-xs font-medium text-[#153B3A]">
               {statusMsg}

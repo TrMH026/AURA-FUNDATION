@@ -28,7 +28,7 @@ export function BackupPanel({
     ? 'No backups are being made. Set FIELD_ENCRYPTION_KEY on the server and restart it.'
     : status.lastError
       ? `The last backup failed: ${status.lastError}`
-      : latest && Date.now() - Date.parse(latest.createdAt) > 2 * DAY_MS
+      : !status.cloud && latest && Date.now() - Date.parse(latest.createdAt) > 2 * DAY_MS
         ? 'The newest backup is more than two days old. Check that the server keeps running.'
         : null;
 
@@ -78,8 +78,11 @@ export function BackupPanel({
         </button>
       </div>
       <p className="text-sm text-[#536765] leading-relaxed">
-        The database and uploaded files are backed up every day. One copy per day is kept for seven days.
-        {!status.separateFolder &&
+        {status.cloud
+          ? 'Every change is saved to your Cloud Storage bucket. Once a week, also make a backup here, download it and store it outside Google Cloud.'
+          : 'The database and uploaded files are backed up every day. One copy per day is kept for seven days.'}
+        {!status.cloud &&
+          !status.separateFolder &&
           ' These copies sit on the same disk as the site, so download one every week and store it elsewhere.'}
       </p>
       {problem && (

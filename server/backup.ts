@@ -21,6 +21,11 @@ export function getBackupKey(): Buffer | null {
   return Buffer.from(crypto.hkdfSync('sha256', envKey, '', 'aura-backup-v1', 32));
 }
 
+export interface UploadSource {
+  files: Array<{ name: string; sizeBytes: number }>;
+  read: (name: string) => Promise<Buffer | null>;
+}
+
 function requireKey(): Buffer {
   const key = getBackupKey();
   if (!key) throw new Error('Set FIELD_ENCRYPTION_KEY (16+ characters) on the server first.');
@@ -34,18 +39,15 @@ function frame(name: string, size: number): Buffer {
   return Buffer.concat([length, head]);
 }
 
-async function* encryptedArchive(dbBytes: Buffer, uploadsDir: string, key: Buffer) {
+async function* encryptedArchive(dbBytes: Buffer, uploads: UploadSource, key: Buffer) {
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   yield Buffer.concat([MAGIC, iv]);
   yield cipher.update(frame('aura.db', dbBytes.length));
   yield cipher.update(dbBytes);
-  for (const name of fs.readdirSync(uploadsDir)) {
-    const bytes = await fs.promises.readFile(path.join(uploadsDir, name)).catch((err: NodeJS.ErrnoException) => {
-      if (err.code === 'ENOENT') return null; // deleted by staff while the backup was running
-      throw err;
-    });
-    if (!bytes) continue;
+  for (const { name } of uploads.files) {
+    const bytes = await uploads.read(name);
+    if (!bytes) continue; // deleted by staff while the backup was running
     yield cipher.update(frame(name, bytes.length));
     yield cipher.update(bytes);
   }
@@ -90,6 +92,7 @@ async function extractBackup(file: string, destDir: string): Promise<void> {
         } catch {
           throw damaged;
         }
+        if (typeof head.name !== 'string' || !Number.isSafeInteger(head.size)) throw damaged;
         target = head.name === 'aura.db' ? path.join(destDir, 'aura.db') : path.join(destDir, 'uploads', path.basename(head.name));
         left = head.size;
         buf = buf.subarray(4 + headLength);
@@ -135,27 +138,30 @@ export function listBackups(backupDir: string): BackupFile[] {
 }
 
 /** Write one encrypted file with the database and all uploads, prove it can be restored, then drop the oldest. */
-export async function createBackup(source: Database.Database, dataDir: string, backupDir: string): Promise<BackupFile> {
+export async function createBackup(
+  source: Database.Database,
+  uploads: UploadSource,
+  dataDir: string,
+  backupDir: string,
+  filesInMemory = false,
+): Promise<BackupFile> {
   const key = requireKey();
-  const uploadsDir = path.join(dataDir, 'uploads');
   fs.mkdirSync(backupDir, { recursive: true });
 
   // shortcut: the database is held in memory while it is encrypted, switch to a streamed copy above ~500 MB
   const dbBytes = source.serialize();
-  const total = fs
-    .readdirSync(uploadsDir)
-    .reduce((sum, name) => sum + (fs.statSync(path.join(uploadsDir, name), { throwIfNoEntry: false })?.size ?? 0), dbBytes.length);
-  for (const dir of [backupDir, dataDir]) {
-    const disk = fs.statfsSync(dir);
-    // One copy for the backup, one for the restore check, and room for the live database to keep working.
-    if (disk.bavail * disk.bsize < total * 3) throw new Error('Not enough free disk space for a backup.');
-  }
+  const total = uploads.files.reduce((sum, f) => sum + f.sizeBytes, dbBytes.length);
+  // One copy for the backup, one for the restore check, and room for the live database to keep working.
+  const free = filesInMemory
+    ? process.availableMemory()
+    : Math.min(...[backupDir, dataDir].map((dir) => fs.statfsSync(dir)).map((disk) => disk.bavail * disk.bsize));
+  if (free < total * 3) throw new Error(filesInMemory ? 'Not enough memory for a backup. Raise the Cloud Run memory limit.' : 'Not enough free disk space for a backup.');
 
   const name = `aura-${new Date().toISOString().replace(/[:.]/g, '-')}.aurabk`;
   const partial = path.join(backupDir, `${name}.partial`);
   const checkDir = path.join(dataDir, '.backup-check');
   try {
-    await pipeline(Readable.from(encryptedArchive(dbBytes, uploadsDir, key)), fs.createWriteStream(partial, { mode: 0o600 }));
+    await pipeline(Readable.from(encryptedArchive(dbBytes, uploads, key)), fs.createWriteStream(partial, { mode: 0o600 }));
     await extractAndCheck(partial, checkDir);
     fs.renameSync(partial, path.join(backupDir, name));
   } finally {
@@ -165,7 +171,7 @@ export async function createBackup(source: Database.Database, dataDir: string, b
   const backups = listBackups(backupDir);
   // One per day, the newest, so repeated manual backups never push out earlier days.
   const day = (b: BackupFile) => b.file.slice(5, 15);
-  const keepDays = [...new Set(backups.map(day))].slice(0, KEEP_DAYS);
+  const keepDays = [...new Set(backups.map(day))].slice(0, filesInMemory ? 1 : KEEP_DAYS);
   for (const [i, b] of backups.entries()) {
     const newerSameDay = i > 0 && day(backups[i - 1]) === day(b);
     if (newerSameDay || !keepDays.includes(day(b))) fs.rmSync(path.join(backupDir, b.file), { force: true });

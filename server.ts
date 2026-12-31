@@ -47,10 +47,11 @@ import {
   saveLegalProfile,
   saveProgramPopup,
   updateUploadedFileName,
-  UPLOADS_DIR,
   verifyAuditLogChain,
   writeAuditLog,
 } from './server/db.ts';
+import { saveBeforeResponding, saveDatabase, temporaryStorage } from './server/cloud-storage.ts';
+import { deleteUploadFile, readUploadFile, saveUploadFile } from './server/uploads.ts';
 import { BACKUP_DIR, getBackupStatus, runBackup, startMaintenance } from './server/maintenance.ts';
 import {
   AiServiceError,
@@ -112,6 +113,9 @@ import type { AdminRole, CurrencyCode, HonoureeOccasion, WorkflowStatus } from '
 const isProd = process.env.NODE_ENV === 'production' || !process.argv.includes('--dev');
 
 initializeDatabase();
+if (temporaryStorage) {
+  console.warn('GCS_BUCKET is not set: on Cloud Run every record and upload is lost when this instance stops.');
+}
 if (isProd && (process.env.FIELD_ENCRYPTION_KEY || '').trim().length < 16) {
   console.warn('FIELD_ENCRYPTION_KEY is not set: the encryption key is stored in the same database as the data it protects.');
 }
@@ -119,6 +123,7 @@ if (isProd && (process.env.FIELD_ENCRYPTION_KEY || '').trim().length < 16) {
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
+app.use(saveBeforeResponding);
 const standardJsonParser = express.json({ limit: '2mb' });
 const uploadJsonParser = express.json({ limit: '20mb' });
 app.use((req, res, next) => {
@@ -152,6 +157,11 @@ const authLimiter = createRateLimiter(60_000, 20);
 const publicWriteLimiter = createRateLimiter(60_000, 30);
 const aiPublicLimiter = createRateLimiter(60_000, 12);
 
+/** Express 4 does not catch rejected promises; without this one would stop the whole server. */
+function asyncRoute(handler: (req: AuthedRequest, res: express.Response) => Promise<void>): express.RequestHandler {
+  return (req, res, next) => void handler(req, res).catch(next);
+}
+
 const UPLOAD_MIME_BY_EXT: Record<string, string> = {
   png: 'image/png',
   jpg: 'image/jpeg',
@@ -163,15 +173,22 @@ const UPLOAD_MIME_BY_EXT: Record<string, string> = {
   pdf: 'application/pdf',
 };
 
-// Safely serve uploaded images and PDFs from UPLOADS_DIR
-app.get('/uploads/:filename', (req, res) => {
+// Safely serve uploaded images and PDFs
+app.get('/uploads/:filename', async (req, res) => {
   const filename = String(req.params.filename || '');
   if (!/^[a-zA-Z0-9_-]+\.(png|jpg|jpeg|jfif|webp|gif|bmp|pdf)$/.test(filename)) {
     res.status(400).send('Invalid file identifier.');
     return;
   }
-  const resolved = path.resolve(UPLOADS_DIR, filename);
-  if (!resolved.startsWith(UPLOADS_DIR + path.sep) || !fs.existsSync(resolved)) {
+  let bytes: Buffer | null;
+  try {
+    bytes = await readUploadFile(filename);
+  } catch (err) {
+    console.error(err);
+    res.status(503).send('File temporarily unavailable.');
+    return;
+  }
+  if (!bytes) {
     res.status(404).send('File not found.');
     return;
   }
@@ -185,7 +202,7 @@ app.get('/uploads/:filename', (req, res) => {
       ? `attachment; filename="${filename}"`
       : `inline; filename="${filename}"`,
   );
-  res.sendFile(resolved);
+  res.send(bytes);
 });
 
 // ============================================================
@@ -1478,6 +1495,7 @@ app.get('/api/admin/dashboard', requireAuth, (req: AuthedRequest, res) => {
     volunteerHours: can('volunteers') ? listVolunteerHours(false, true) : [],
     fieldDiaries: listFieldDiaries(false),
     newsletterIssues: can('newsletter') ? listNewsletterIssues() : [],
+    temporaryStorage,
     aiBudget: {
       spentUsd: getMonthlyAiSpentUsd(),
       capUsd: getMonthlyCostCapUsd(),
@@ -1592,7 +1610,7 @@ app.post(
   '/api/admin/upload',
   requireAuth,
   requireModulePermission('media'),
-  (req: AuthedRequest, res) => {
+  asyncRoute(async (req, res) => {
     const b = req.body || {};
     const originalName = sanitizeText(b.originalName, 180);
     const kind = b.kind === 'pdf' ? 'pdf' : 'image';
@@ -1620,13 +1638,7 @@ app.post(
     const id = generateSafeId(kind === 'pdf' ? 'PDF' : 'IMG');
     const finalExt = magic.ext || metaCheck.ext;
     const safeFileName = `${kind === 'pdf' ? 'doc' : 'img'}-${crypto.randomBytes(8).toString('hex')}.${finalExt}`;
-    const targetPath = path.resolve(UPLOADS_DIR, safeFileName);
-    if (!targetPath.startsWith(UPLOADS_DIR + path.sep)) {
-      res.status(400).json({ error: 'Invalid upload path.' });
-      return;
-    }
-
-    fs.writeFileSync(targetPath, buf);
+    await saveUploadFile(safeFileName, buf);
     const url = `/uploads/${safeFileName}`;
     const item = {
       id,
@@ -1654,7 +1666,7 @@ app.post(
         ? allUploads.filter((u) => u.uploadedBy.toLowerCase() === req.adminUser!.email.toLowerCase())
         : allUploads;
     res.status(201).json({ file: item, uploads: visible });
-  },
+  }),
 );
 
 app.patch('/api/admin/uploads/:id', requireAuth, requireModulePermission('media'), (req: AuthedRequest, res) => {
@@ -1690,7 +1702,7 @@ app.patch('/api/admin/uploads/:id', requireAuth, requireModulePermission('media'
   res.json({ uploads: visible });
 });
 
-app.delete('/api/admin/uploads/:id', requireAuth, requireModulePermission('media'), (req: AuthedRequest, res) => {
+app.delete('/api/admin/uploads/:id', requireAuth, requireModulePermission('media'), asyncRoute(async (req, res) => {
   const id = sanitizeText(req.params.id, 60);
   const existing = getUploadedFileById(id);
   if (!existing) {
@@ -1701,10 +1713,7 @@ app.delete('/api/admin/uploads/:id', requireAuth, requireModulePermission('media
     res.status(403).json({ error: 'Contributors may only delete files they uploaded themselves.' });
     return;
   }
-  const targetPath = path.resolve(UPLOADS_DIR, existing.fileName);
-  if (targetPath.startsWith(UPLOADS_DIR + path.sep) && fs.existsSync(targetPath)) {
-    fs.unlinkSync(targetPath);
-  }
+  await deleteUploadFile(existing.fileName);
   deleteUploadedFileRecord(id);
   writeAuditLog(
     req.adminUser!.email,
@@ -1720,7 +1729,7 @@ app.delete('/api/admin/uploads/:id', requireAuth, requireModulePermission('media
       ? allUploads.filter((u) => u.uploadedBy.toLowerCase() === req.adminUser!.email.toLowerCase())
       : allUploads;
   res.json({ uploads: visible });
-});
+}));
 
 // --- Hero Slider CMS ---
 app.post('/api/admin/hero-slides', requireAuth, requireModulePermission('hero'), (req: AuthedRequest, res) => {
@@ -2123,7 +2132,7 @@ app.delete('/api/admin/indicators/:id', requireAuth, requireModulePermission('im
 });
 
 // --- Documents & PDF Library CRUD ---
-app.post('/api/admin/documents', requireAuth, requireModulePermission('documents'), (req: AuthedRequest, res) => {
+app.post('/api/admin/documents', requireAuth, requireModulePermission('documents'), asyncRoute(async (req, res) => {
   const b = req.body || {};
   const title = sanitizeText(b.title, 200);
   if (!title) {
@@ -2140,9 +2149,9 @@ app.post('/api/admin/documents', requireAuth, requireModulePermission('documents
   let docSha256 = sanitizeText(b.sha256, 64);
   if (fileUrl.startsWith('/uploads/')) {
     const fileOnly = path.basename(fileUrl);
-    const localFile = path.resolve(UPLOADS_DIR, fileOnly);
-    if (localFile.startsWith(UPLOADS_DIR + path.sep) && fs.existsSync(localFile)) {
-      docSha256 = crypto.createHash('sha256').update(fs.readFileSync(localFile)).digest('hex').slice(0, 24).toUpperCase();
+    const bytes = await readUploadFile(fileOnly);
+    if (bytes) {
+      docSha256 = crypto.createHash('sha256').update(bytes).digest('hex').slice(0, 24).toUpperCase();
     }
   } else if (!docSha256) {
     docSha256 = crypto.createHash('sha256').update(`${id}|${title}|${today}`).digest('hex').slice(0, 16).toUpperCase();
@@ -2186,7 +2195,7 @@ app.post('/api/admin/documents', requireAuth, requireModulePermission('documents
   );
   writeAuditLog(req.adminUser!.email, req.adminUser!.role, 'SAVE_DOCUMENT', 'documents', id, `Saved document: ${title}`);
   res.json({ documents: listDocuments(true) });
-});
+}));
 
 app.delete('/api/admin/documents/:id', requireAuth, requireModulePermission('documents'), (req: AuthedRequest, res) => {
   const id = sanitizeText(req.params.id, 60);
@@ -3255,6 +3264,7 @@ app.use(
 // ============================================================
 
 async function startServer() {
+  await saveDatabase(); // stops the start if the bucket is missing or not writable
   const port = Number(process.env.PORT) || 3000;
 
   if (!isProd) {

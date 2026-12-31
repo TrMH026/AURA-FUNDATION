@@ -1,7 +1,9 @@
 import path from 'node:path';
 import type { BackupFile, BackupStatus } from '../src/shared/types.ts';
 import { createBackup, getBackupKey, listBackups } from './backup.ts';
-import { DATA_DIR, db, writeAuditLog } from './db.ts';
+import { cloudEnabled, restartIfOutdated, saveIfChanged } from './cloud-storage.ts';
+import { DATA_DIR, db, listUploadedFiles, writeAuditLog } from './db.ts';
+import { readUploadFile } from './uploads.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const BACKUP_DIR = path.resolve(process.env.BACKUP_DIR || path.join(DATA_DIR, 'backups'));
@@ -12,6 +14,7 @@ let lastError: string | null = null;
 export function getBackupStatus(): BackupStatus {
   return {
     keyConfigured: Boolean(getBackupKey()),
+    cloud: cloudEnabled,
     separateFolder: Boolean(process.env.BACKUP_DIR),
     lastError,
     backups: listBackups(BACKUP_DIR),
@@ -19,7 +22,11 @@ export function getBackupStatus(): BackupStatus {
 }
 
 export function runBackup(): Promise<BackupFile> {
-  running ??= createBackup(db, DATA_DIR, BACKUP_DIR)
+  const uploads = {
+    files: listUploadedFiles().map((f) => ({ name: f.fileName, sizeBytes: f.sizeBytes })),
+    read: readUploadFile,
+  };
+  running ??= createBackup(db, uploads, DATA_DIR, BACKUP_DIR, cloudEnabled)
     .then((backup) => {
       lastError = null;
       return backup;
@@ -75,11 +82,13 @@ export function purgeExpiredData(now = new Date()): number {
 
 async function runDueMaintenance(): Promise<void> {
   const latest = listBackups(BACKUP_DIR)[0];
-  if (!latest || Date.now() - Date.parse(latest.createdAt) >= DAY_MS) {
+  // With a bucket, its own object versions are the daily history, and local files would not survive anyway.
+  if (!cloudEnabled && (!latest || Date.now() - Date.parse(latest.createdAt) >= DAY_MS)) {
     // Back up first, so a purge can still be undone for a few days.
     await runBackup().catch((err) => console.error('Backup failed:', err));
   }
   purgeExpiredData();
+  await saveIfChanged();
 }
 
 /** Check once at start and then hourly, so a restart or a failed attempt never skips a day. */
@@ -87,4 +96,7 @@ export function startMaintenance(): void {
   const tick = () => void runDueMaintenance().catch((err) => console.error('Maintenance failed:', err));
   tick();
   setInterval(tick, 60 * 60 * 1000).unref();
+  if (cloudEnabled) {
+    setInterval(() => void restartIfOutdated().catch((err) => console.error('Version check failed:', err)), 60_000).unref();
+  }
 }

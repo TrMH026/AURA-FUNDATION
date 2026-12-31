@@ -35,6 +35,7 @@ import type {
   UploadedFileItem,
   VolunteerHourEntry,
 } from '../src/shared/types.ts';
+import { loadDatabase, setDatabaseSource } from './cloud-storage.ts';
 import {
   computeAuditEntryHash,
   decryptSensitiveText,
@@ -52,10 +53,15 @@ if (!fs.existsSync(UPLOADS_DIR)) {
 }
 
 const DB_PATH = path.join(DATA_DIR, 'aura.db');
+await loadDatabase(DB_PATH);
 export const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 db.pragma('secure_delete = ON'); // overwrite deleted personal data on disk
+setDatabaseSource({
+  serialize: () => db.serialize(),
+  changes: () => db.prepare('SELECT total_changes()').pluck().get() as number,
+});
 
 export function initializeDatabase(): void {
   db.exec(`

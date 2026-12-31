@@ -596,6 +596,8 @@ export interface BackupFile {
 export interface BackupStatus {
   /** False when FIELD_ENCRYPTION_KEY is missing; no backups are made then. */
   keyConfigured: boolean;
+  /** True when records live in a Cloud Storage bucket, which keeps its own older versions. */
+  cloud: boolean;
   /** True when BACKUP_DIR points backups somewhere other than the data folder. */
   separateFolder: boolean;
   lastError: string | null;

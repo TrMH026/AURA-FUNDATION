@@ -9,8 +9,8 @@ process.chdir(fs.mkdtempSync(path.join(os.tmpdir(), 'aura-test-')));
 process.env.FIELD_ENCRYPTION_KEY = 'test-only-key-0123456789abcdef';
 delete process.env.BACKUP_DIR;
 const { default: Database } = await import('better-sqlite3');
-const { db, initializeDatabase, UPLOADS_DIR } = await import('./db.ts');
-const { createBackup, KEEP_DAYS, listBackups, restoreBackup } = await import('./backup.ts');
+const { db, initializeDatabase, insertUploadedFile, UPLOADS_DIR } = await import('./db.ts');
+const { KEEP_DAYS, listBackups, restoreBackup } = await import('./backup.ts');
 const { BACKUP_DIR, purgeExpiredData, runBackup } = await import('./maintenance.ts');
 initializeDatabase();
 
@@ -20,6 +20,9 @@ test('a backup restores the database and uploads, and shows nothing without the 
   const photo = Buffer.alloc(200_000, 7);
   fs.writeFileSync(path.join(UPLOADS_DIR, 'photo.png'), photo);
   fs.writeFileSync(path.join(UPLOADS_DIR, 'empty.pdf'), '');
+  for (const fileName of ['photo.png', 'empty.pdf', 'missing.png']) {
+    insertUploadedFile({ id: fileName, fileName, originalName: fileName, fileType: 'image', mimeType: 'x', sizeBytes: 1, url: fileName, uploadedBy: 'x', createdAt: 'x' });
+  }
   db.prepare("INSERT INTO settings (key, value_json, updated_at) VALUES ('marker', 'visible-marker', 'x')").run();
   db.prepare("INSERT INTO admin_sessions (token, user_id, expires_at, created_at) VALUES ('t', 'u', 9e15, 'x')").run();
 
@@ -57,7 +60,7 @@ test('a changed file, a wrong key or a running server stops the restore and leav
   process.env.FIELD_ENCRYPTION_KEY = 'another-key-0123456789abcdef';
   await assert.rejects(restoreBackup(backupPath, target), /damaged/);
   process.env.FIELD_ENCRYPTION_KEY = '';
-  await assert.rejects(createBackup(db, path.resolve('data'), BACKUP_DIR), /FIELD_ENCRYPTION_KEY/);
+  await assert.rejects(runBackup(), /FIELD_ENCRYPTION_KEY/);
   process.env.FIELD_ENCRYPTION_KEY = key;
   assert.equal(fs.readFileSync(path.join(target, 'aura.db'), 'utf8'), 'keep me');
 

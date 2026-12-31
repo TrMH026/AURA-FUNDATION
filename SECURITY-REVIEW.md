@@ -30,6 +30,8 @@
 
 - **Encrypted Backups & Retention**: Daily AES-256-GCM backups (`server/backup.ts`) use a key derived from `FIELD_ENCRYPTION_KEY`; only a Super Administrator can create or download them, each action is audit logged, and restore is possible only from the server. `purgeExpiredData()` applies the `/privacy` retention periods, and SQLite `secure_delete` overwrites removed rows.
 
+- **Cloud Run Storage**: With `GCS_BUCKET`, the database and uploads live in a private bucket (public access prevention, 7 days of older versions). Generation preconditions stop two instances from overwriting each other, and the server refuses to start if the bucket cannot be read or written.
+
 ## 4. Safe-by-Design AI Controls (`server/ai.ts`)
 - **Secret Isolation**: `GEMINI_API_KEY` stays strictly in `process.env` on the Express server; zero AI keys or client SDK calls are bundled into browser JavaScript.
 - **Retrieval Index Exclusion**: The public Q&A search index reads exclusively from published public records (`projects`, `field_diaries` where `status='Published'`, `news_items` where `status='Published'`, `documents` where `status='Published' AND confidential=0`, `policies`, and `legal_profile`). It never indexes `donations`, `submissions`, `safeguarding_reports`, `volunteer_hours`, `newsletter_subscribers`, or `admin_users`.
