@@ -1,0 +1,126 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Times New Roman", Times, "Fraunces", Georgia, Cambria, serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-aura-teal: #007F78;
+  --color-aura-teal-dark: #006660;
+  --color-aura-green: #42B86B;
+  --color-aura-light-green: #A7D957;
+  --color-aura-ink: #153B3A;
+  --color-aura-muted: #536765;
+  --color-aura-surface: #F4F9F6;
+  --color-aura-border: #DCE8E2;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 84px;
+    color: #153B3A;
+    background-color: #FFFFFF;
+    font-family: var(--font-sans);
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  :focus-visible {
+    outline: 2px solid #007F78;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Phase 7: Editorial Broadsheet Typography & Newspaper Rules */
+.editorial-headline {
+  font-family: "Times New Roman", Times, Georgia, serif;
+  letter-spacing: -0.015em;
+}
+
+.editorial-rule {
+  border-top: 1px solid #DCE8E2;
+}
+
+.editorial-double-rule {
+  border-top: 2px solid #153B3A;
+  border-bottom: 1px solid #007F78;
+  height: 5px;
+}
+
+.editorial-dropcap::first-letter {
+  font-family: "Times New Roman", Times, Georgia, serif;
+  font-size: 3.15rem;
+  font-weight: 700;
+  line-height: 0.85;
+  float: left;
+  padding-top: 0.15rem;
+  padding-right: 0.55rem;
+  padding-bottom: 0.1rem;
+  color: #007F78;
+}
+
+@media (min-width: 768px) {
+  .editorial-two-col {
+    column-count: 2;
+    column-gap: 2.25rem;
+    column-rule: 1px solid #DCE8E2;
+  }
+}
+
+/* Bangladeshi Nakshi Kantha Running-Stitch Motif */
+.kantha-stitch-bar {
+  height: 6px;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      #007F78 0px,
+      #007F78 10px,
+      transparent 10px,
+      transparent 14px,
+      #42B86B 14px,
+      #42B86B 22px,
+      transparent 22px,
+      transparent 26px
+    );
+  opacity: 0.55;
+}
+
+@media print {
+  header, footer, nav, .no-print {
+    display: none !important;
+  }
+  body {
+    background: #FFFFFF !important;
+    color: #153B3A !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-break-inside-avoid {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .print-certificate-sheet {
+    border: 4px double #007F78 !important;
+    padding: 2rem !important;
+    box-shadow: none !important;
+  }
+}
