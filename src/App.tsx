@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Footer } from './components/Footer';
 import { Header, InstitutionalUtilityStrip } from './components/Header';
+import { PartnerLogoStrip } from './components/PartnerLogoStrip';
 import { ProgramPopupModal } from './components/ProgramPopupModal';
 import { QaAssistantDrawer } from './components/QaAssistantDrawer';
 import { HomePage } from './pages/HomePage';
@@ -134,6 +135,7 @@ function AppRouter() {
           {renderRoute()}
         </Suspense>
       </main>
+      {path !== '/admin' && <PartnerLogoStrip />}
       <Footer />
       {!loading && !error && <ProgramPopupModal />}
       <QaAssistantDrawer />
