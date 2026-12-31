@@ -31,6 +31,7 @@ import {
   listNews,
   listNewsletterIssues,
   listNewsletterSubscribers,
+  listGalleryPhotos,
   listPartners,
   listPersonalFundraisers,
   listPolicies,
@@ -235,6 +236,7 @@ app.get('/sitemap.xml', (_req, res) => {
     '/verify',
     '/governance',
     '/partners',
+    '/gallery',
     '/annual-report',
     '/privacy',
     '/donate',
@@ -311,6 +313,7 @@ app.get('/api/public/bootstrap', (_req, res) => {
     policies,
     news,
     partners,
+    gallery: listGalleryPhotos(),
     legal,
     popup,
     exchangeRates,
@@ -1484,6 +1487,7 @@ app.get('/api/admin/dashboard', requireAuth, (req: AuthedRequest, res) => {
     policies: listPolicies(),
     news: listNews(false),
     partners: listPartners(!can('governance')),
+    gallery: listGalleryPhotos(),
     legal: getLegalProfile(),
     funding: can('funding') ? listFundingOpportunities() : [],
     submissions: can('submissions') ? listSubmissions() : [],
@@ -2447,6 +2451,58 @@ app.delete('/api/admin/partners/:id', requireAuth, requireModulePermission('gove
   db.prepare('DELETE FROM partners WHERE id = ?').run(id);
   writeAuditLog(req.adminUser!.email, req.adminUser!.role, 'DELETE_PARTNER', 'partners', id, `Deleted partner ${id}`);
   res.json({ partners: listPartners(false) });
+});
+
+// --- Photo Gallery ---
+// Adding a photo publishes it at once, so contributors, whose work needs review, may not.
+const requireGalleryAccess: express.RequestHandler = (req: AuthedRequest, res, next) => {
+  if (req.adminUser!.role === 'Volunteer/Contributor') {
+    res.status(403).json({ error: 'Contributors cannot change the public gallery.' });
+    return;
+  }
+  next();
+};
+
+app.post('/api/admin/gallery', requireAuth, requireModulePermission('media'), requireGalleryAccess, (req: AuthedRequest, res) => {
+  const b = req.body || {};
+  const imageUrl = sanitizeText(b.imageUrl, 300);
+  const captionEn = sanitizeText(b.captionEn, 200);
+  const photoDate = sanitizeText(b.photoDate, 10);
+  const error = !imageUrl || !isSafeUrl(imageUrl)
+    ? 'Choose or upload a photo.'
+    : !captionEn
+      ? 'An English caption is required.'
+      : photoDate && !/^\d{4}-\d{2}-\d{2}$/.test(photoDate)
+        ? 'The photo date is not valid.'
+        : b.consentRecorded !== true
+          ? 'Recorded consent is required before a photo can be published.'
+          : null;
+  if (error) {
+    res.status(400).json({ error });
+    return;
+  }
+  const id = generateSafeId('GAL');
+  db.prepare('INSERT INTO gallery_photos VALUES (?, ?, ?, ?, ?, ?, ?)').run(
+    id,
+    imageUrl,
+    captionEn,
+    sanitizeText(b.captionBn, 200),
+    sanitizeText(b.photoPlace, 120),
+    photoDate,
+    new Date().toISOString(),
+  );
+  writeAuditLog(req.adminUser!.email, req.adminUser!.role, 'ADD_GALLERY_PHOTO', 'gallery_photos', id, `Published with consent confirmed: ${captionEn} (${imageUrl})`);
+  res.status(201).json({ gallery: listGalleryPhotos() });
+});
+
+app.delete('/api/admin/gallery/:id', requireAuth, requireModulePermission('media'), requireGalleryAccess, (req: AuthedRequest, res) => {
+  const id = sanitizeText(req.params.id, 60);
+  if (db.prepare('DELETE FROM gallery_photos WHERE id = ?').run(id).changes === 0) {
+    res.status(404).json({ error: 'Photo not found.' });
+    return;
+  }
+  writeAuditLog(req.adminUser!.email, req.adminUser!.role, 'DELETE_GALLERY_PHOTO', 'gallery_photos', id, `Removed gallery photo ${id}`);
+  res.json({ gallery: listGalleryPhotos() });
 });
 
 // --- News & Editorial CMS (with Workflow Validation) ---

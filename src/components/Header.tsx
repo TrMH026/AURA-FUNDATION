@@ -59,6 +59,7 @@ const NAV_GROUPS: NavGroup[] = [
       { labelEn: 'Reports & Document Library', labelBn: 'প্রতিবেদন ও নথিপত্র লাইব্রেরি', href: '/impact#library' },
       { labelEn: 'Field Diaries (Officer Logs)', labelBn: 'মাঠপর্যায়ের ডায়েরি', href: '/field-diaries' },
       { labelEn: 'News & Field Stories', labelBn: 'সংবাদ ও গল্প', href: '/news' },
+      { labelEn: 'Photo Gallery', labelBn: 'ছবির গ্যালারি', href: '/gallery' },
     ],
   },
   {
