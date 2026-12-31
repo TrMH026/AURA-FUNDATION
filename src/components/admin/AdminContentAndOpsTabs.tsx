@@ -1755,6 +1755,7 @@ export function UsersTab({
                   <div className="font-semibold text-[#153B3A]">{u.fullName}</div>
                   <div className="text-xs text-[#536765]">
                     {u.email} · <span className="text-[#007F78] font-medium">{u.role}</span>
+                    {!u.totpEnabled && ' · 2FA not set up yet'}
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-xs font-semibold">
@@ -1792,6 +1793,22 @@ export function UsersTab({
                   >
                     Reset Password
                   </button>
+                  {u.id !== currentUserId && u.totpEnabled && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await adminFetch(`/api/admin/users/${encodeURIComponent(u.id)}/reset-2fa`, { method: 'POST' });
+                          setStatusMsg(`${u.email} was signed out and must set up two-factor again at the next sign-in.`);
+                        } catch (err) {
+                          setErrMsg(err instanceof Error ? err.message : 'Two-factor reset failed.');
+                        }
+                      }}
+                      className="text-[#007F78] hover:underline cursor-pointer"
+                    >
+                      Reset 2FA
+                    </button>
+                  )}
                   {u.id !== currentUserId && (
                     <button
                       type="button"

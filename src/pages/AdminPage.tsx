@@ -5,6 +5,7 @@ import { canAccessAdminModule, formatCurrencyBdt, type AdminModule } from '../sh
 import type {
   AdminUser,
   AuditLogEntry,
+  BackupStatus,
   Campaign,
   CommunityVerification,
   DocumentItem,
@@ -54,6 +55,8 @@ import {
   NewsletterDigestTab,
   VolunteerHoursModerationTab,
 } from '../components/admin/AdminGrowthAndCommunityTabs';
+import { BackupPanel } from '../components/admin/BackupPanel';
+import { TwoFactorSetup } from '../components/admin/TwoFactorSetup';
 
 interface AdminDashboardData {
   user?: {
@@ -98,6 +101,7 @@ interface AdminDashboardData {
     brokenLogId?: string;
   };
   users?: AdminUser[];
+  backups?: BackupStatus;
 }
 
 const ADMIN_TABS: Array<{ id: AdminModule; label: string }> = [
@@ -164,8 +168,6 @@ export function AdminPage() {
     confirmNewPassword: '',
   });
   const [showChangePw, setShowChangePw] = useState(false);
-  const [totpSetup, setTotpSetup] = useState<{ secret: string; otpauthUri: string; qrSvg: string } | null>(null);
-  const [totpConfirmCode, setTotpConfirmCode] = useState('');
   const [totpDisablePassword, setTotpDisablePassword] = useState('');
   const [totpBusy, setTotpBusy] = useState(false);
   const [moderatorNotesDraft, setModeratorNotesDraft] = useState<Record<string, string>>({});
@@ -220,7 +222,8 @@ export function AdminPage() {
         setSession(null, null);
         return;
       }
-      const json = (await parseApiResponse(res)) as unknown as AdminDashboardData & { error?: string };
+      const json = (await parseApiResponse(res)) as unknown as AdminDashboardData & { error?: string; code?: string };
+      if (json.code === 'MFA_SETUP_REQUIRED') return;
       if (!res.ok) {
         throw new Error(json.error || 'Failed to load administrator dashboard.');
       }
@@ -236,10 +239,10 @@ export function AdminPage() {
   }, [fetchAuthStatus]);
 
   useEffect(() => {
-    if (authToken) {
+    if (authToken && adminUser?.totpEnabled) {
       loadDashboard();
     }
-  }, [authToken, loadDashboard]);
+  }, [authToken, adminUser?.totpEnabled, loadDashboard]);
 
   const adminFetch = async (url: string, options: RequestInit = {}) => {
     setStatusMsg(null);
@@ -416,7 +419,7 @@ export function AdminPage() {
                   </div>
                   <div>
                     <label htmlFor="login-totp" className="block text-xs font-semibold text-[#153B3A] mb-1">
-                      6-Digit Authenticator Code *
+                      6-Digit Authenticator Code or Recovery Code *
                     </label>
                     <input
                       id="login-totp"
@@ -424,7 +427,7 @@ export function AdminPage() {
                       inputMode="numeric"
                       autoComplete="one-time-code"
                       required
-                      maxLength={8}
+                      maxLength={14}
                       value={totpLoginCode}
                       onChange={(e) => setTotpLoginCode(e.target.value)}
                       placeholder="123456"
@@ -625,6 +628,17 @@ export function AdminPage() {
     );
   }
 
+  if (!adminUser.totpEnabled) {
+    return (
+      <TwoFactorSetup
+        authToken={authToken}
+        email={adminUser.email}
+        onDone={() => setSession(authToken, { ...adminUser, totpEnabled: true })}
+        onSignOut={() => logout()}
+      />
+    );
+  }
+
   // --- AUTHENTICATED RBAC CONTROL PANEL ---
   const visibleTabs = ADMIN_TABS.filter((t) => canAccessAdminModule(adminUser.role, t.id));
   const uploads = data?.uploads || [];
@@ -793,167 +807,58 @@ export function AdminPage() {
                 </button>
               </form>
 
-              {/* Two-Factor Authentication (TOTP Authenticator App) */}
-              <div className="bg-white border border-[#DCE8E2] rounded-lg p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <h3 className="font-serif text-xl text-[#153B3A]">
-                      Two-Factor Authentication (Authenticator App / TOTP)
-                    </h3>
-                    <p className="text-xs text-[#536765] mt-0.5">
-                      Protects staff sign-in with RFC 6238 time-based 6-digit verification codes and progressive failed-login lockout.
-                    </p>
-                  </div>
-                  <span
-                    className={`px-2.5 py-1 text-xs font-mono font-semibold rounded border ${
-                      data.user?.totpEnabled ?? adminUser.totpEnabled
-                        ? 'bg-[#F4F9F6] text-[#007F78] border-[#42B86B]'
-                        : 'bg-[#F4F9F6] text-[#536765] border-[#DCE8E2]'
-                    }`}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setTotpBusy(true);
+                  try {
+                    await adminFetch('/api/auth/totp/disable', {
+                      method: 'POST',
+                      body: JSON.stringify({ password: totpDisablePassword }),
+                    });
+                    setTotpDisablePassword('');
+                    setSession(authToken, { ...adminUser, totpEnabled: false });
+                  } catch (err) {
+                    setErrMsg(err instanceof Error ? err.message : 'Could not change the authenticator phone.');
+                  } finally {
+                    setTotpBusy(false);
+                  }
+                }}
+                className="bg-white border border-[#DCE8E2] rounded-lg p-6 space-y-4"
+              >
+                <h3 className="font-serif text-xl text-[#153B3A]">Two-Factor Authentication</h3>
+                <p className="text-sm text-[#536765] leading-relaxed">
+                  On for your account. To move to a new phone or get new recovery codes, confirm your password and set it up again.
+                </p>
+                <div className="flex flex-wrap items-center gap-3">
+                  <input
+                    type="password"
+                    required
+                    aria-label="Current password"
+                    placeholder="Current Password *"
+                    value={totpDisablePassword}
+                    onChange={(e) => setTotpDisablePassword(e.target.value)}
+                    className="px-3 py-2 text-sm border border-[#DCE8E2] rounded-md w-72"
+                  />
+                  <button
+                    type="submit"
+                    disabled={totpBusy}
+                    className="px-4 py-2 text-xs font-semibold text-[#153B3A] border border-[#DCE8E2] hover:border-[#007F78] rounded-md cursor-pointer disabled:opacity-60"
                   >
-                    {data.user?.totpEnabled ?? adminUser.totpEnabled ? '2FA Enabled' : '2FA Not Configured'}
-                  </span>
+                    {totpBusy ? 'Checking...' : 'Set Up Again'}
+                  </button>
                 </div>
+              </form>
 
-                {data.user?.totpEnabled ?? adminUser.totpEnabled ? (
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      setTotpBusy(true);
-                      setStatusMsg(null);
-                      setErrMsg(null);
-                      try {
-                        await adminFetch('/api/auth/totp/disable', {
-                          method: 'POST',
-                          body: JSON.stringify({ password: totpDisablePassword }),
-                        });
-                        setSession(authToken, { ...adminUser, totpEnabled: false });
-                        setTotpDisablePassword('');
-                        setStatusMsg('Two-factor authentication has been disabled for your account.');
-                      } catch (err) {
-                        setErrMsg(err instanceof Error ? err.message : 'Unable to disable 2FA.');
-                      } finally {
-                        setTotpBusy(false);
-                      }
-                    }}
-                    className="flex flex-wrap items-center gap-3 pt-1"
-                  >
-                    <input
-                      type="password"
-                      required
-                      placeholder="Confirm Current Password to Disable 2FA"
-                      value={totpDisablePassword}
-                      onChange={(e) => setTotpDisablePassword(e.target.value)}
-                      className="px-3 py-2 text-xs border border-[#DCE8E2] rounded-md w-72"
-                    />
-                    <button
-                      type="submit"
-                      disabled={totpBusy}
-                      className="px-4 py-2 text-xs font-semibold text-red-700 bg-white border border-red-300 hover:bg-red-50 rounded-md cursor-pointer"
-                    >
-                      {totpBusy ? 'Updating...' : 'Disable 2FA'}
-                    </button>
-                  </form>
-                ) : (
-                  <div className="space-y-4">
-                    {!totpSetup ? (
-                      <button
-                        type="button"
-                        disabled={totpBusy}
-                        onClick={async () => {
-                          setTotpBusy(true);
-                          setStatusMsg(null);
-                          setErrMsg(null);
-                          try {
-                            const json = await adminFetch('/api/auth/totp/setup', { method: 'POST' });
-                            setTotpSetup({
-                              secret: String(json.secret || ''),
-                              otpauthUri: String(json.otpauthUri || ''),
-                              qrSvg: String(json.qrSvg || ''),
-                            });
-                          } catch (err) {
-                            setErrMsg(err instanceof Error ? err.message : 'Could not start TOTP setup.');
-                          } finally {
-                            setTotpBusy(false);
-                          }
-                        }}
-                        className="px-4 py-2 text-xs font-semibold text-white bg-[#007F78] hover:bg-[#006660] rounded-md cursor-pointer"
-                      >
-                        {totpBusy ? 'Generating Secret...' : 'Set Up Authenticator App (2FA)'}
-                      </button>
-                    ) : (
-                      <div className="p-4 border border-[#007F78] rounded-md bg-[#F4F9F6] space-y-4">
-                        <div className="flex flex-col sm:flex-row gap-5 items-start">
-                          <img
-                            src={`data:image/svg+xml;utf8,${encodeURIComponent(totpSetup.qrSvg)}`}
-                            alt="Authenticator App TOTP QR Code"
-                            className="w-36 h-36 bg-white p-1.5 rounded border border-[#DCE8E2] shrink-0"
-                          />
-                          <div className="space-y-2 text-xs text-[#153B3A]">
-                            <p className="font-semibold">
-                              1. Scan this QR code in Google Authenticator, Authy, or 1Password (or enter the manual key below):
-                            </p>
-                            <div className="p-2 bg-white border border-[#DCE8E2] rounded font-mono break-all select-all">
-                              {totpSetup.secret}
-                            </div>
-                            <form
-                              onSubmit={async (e) => {
-                                e.preventDefault();
-                                setTotpBusy(true);
-                                setStatusMsg(null);
-                                setErrMsg(null);
-                                try {
-                                  await adminFetch('/api/auth/totp/confirm', {
-                                    method: 'POST',
-                                    body: JSON.stringify({ code: totpConfirmCode.trim() }),
-                                  });
-                                  setSession(authToken, { ...adminUser, totpEnabled: true });
-                                  setTotpSetup(null);
-                                  setTotpConfirmCode('');
-                                  setStatusMsg('Authenticator App 2FA is now active on your account.');
-                                } catch (err) {
-                                  setErrMsg(err instanceof Error ? err.message : 'Code verification failed.');
-                                } finally {
-                                  setTotpBusy(false);
-                                }
-                              }}
-                              className="flex flex-wrap items-center gap-2 pt-1"
-                            >
-                              <input
-                                type="text"
-                                inputMode="numeric"
-                                required
-                                maxLength={8}
-                                placeholder="Enter 6-digit code"
-                                value={totpConfirmCode}
-                                onChange={(e) => setTotpConfirmCode(e.target.value)}
-                                className="px-3 py-2 text-xs font-mono bg-white border border-[#DCE8E2] rounded-md w-44"
-                              />
-                              <button
-                                type="submit"
-                                disabled={totpBusy}
-                                className="px-4 py-2 text-xs font-semibold text-white bg-[#007F78] rounded-md cursor-pointer"
-                              >
-                                {totpBusy ? 'Verifying...' : 'Confirm & Enable 2FA'}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setTotpSetup(null);
-                                  setTotpConfirmCode('');
-                                }}
-                                className="px-3 py-2 text-xs text-[#536765] hover:underline cursor-pointer"
-                              >
-                                Cancel
-                              </button>
-                            </form>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
+              {data.backups && (
+                <BackupPanel
+                  status={data.backups}
+                  authToken={authToken}
+                  adminFetch={adminFetch}
+                  setStatusMsg={setStatusMsg}
+                  setErrMsg={setErrMsg}
+                />
+              )}
             </div>
           )}
 

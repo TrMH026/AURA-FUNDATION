@@ -1,7 +1,7 @@
 # Security & Privacy Review — AURA Foundation Platform
 
 ## 1. Access Control, RBAC & Administrative Authentication
-- **Server-Side Authorization & TOTP 2FA**: Every `/api/admin/*` route enforces `requireAuth` (HMAC-signed session token validated against active `admin_sessions` with expiry and immediate server-side revocation on logout) plus `requireModulePermission('<module>')` backed by `canAccessAdminModule(role, module)`. Staff accounts support RFC 6238 Authenticator App (TOTP) 2FA via `/api/auth/totp/*` and `/api/auth/verify-mfa`.
+- **Server-Side Authorization & TOTP 2FA**: Every `/api/admin/*` route enforces `requireAuth` (HMAC-signed session token validated against active `admin_sessions` with expiry and immediate server-side revocation on logout) plus `requireModulePermission('<module>')` backed by `canAccessAdminModule(role, module)`. RFC 6238 Authenticator App (TOTP) 2FA is mandatory: until it is set up, `requireAuth` allows a session only on `/api/auth/*`. Each code is accepted once, and single-use recovery codes are stored encrypted.
 - **No Exposed Default Credentials & Brute-Force Lockout**: No default admin passwords exist in client code or database seeds. `/api/auth/claim-admin` allows a one-time atomic setup, and in production it requires the `ADMIN_PASSCODE` setup code. Session tokens are stored hashed, and a password change signs out all other sessions. Passwords use `crypto.scryptSync` + `crypto.timingSafeEqual`, and `/api/auth/login` + `/api/auth/verify-mfa` enforce progressive failed-attempt lockouts per account + IP.
 - **In-Memory Session Tokens**: The React frontend stores bearer tokens strictly in React state (never `localStorage` or `sessionStorage`).
 - **Editorial & Contributor Isolation**: Contributors (`Volunteer/Contributor`) are blocked server-side (`canTransitionWorkflow`) from approving/publishing articles or diaries, and `canModifyUploadedFile()` restricts their Media Library visibility and edit/delete actions strictly to files they uploaded.
@@ -18,7 +18,7 @@
 - **Safe CSV Exports & File Uploads**: Public M&E indicator CSV exports escape leading formula characters (`=`, `+`, `-`, `@`) via `escapeCsvCell()`. Uploaded files validate extension, 10 MB size ceiling, binary magic-byte signatures (PNG, JPG, WEBP, GIF, PDF), compute `SHA-256` digests on published PDFs, and serve cleanly with `X-Content-Type-Options: nosniff`.
 
 ## 3. Data Minimization, Field Encryption & PII Protection
-- **Authenticated Encryption at Rest (AES-256-GCM)**: Donor identity fields (`donor_name`, `donor_email`, `donor_phone`, `honouree_email`), safeguarding disclosures (`reporter_name`, `reporter_contact`, `incident_location`, `incident_date`, `description`), inquiries (`full_name`, `email`, `message`), volunteer and fundraiser organizer emails,, and TOTP secrets are encrypted at rest via `encryptSensitiveText()` using `FIELD_ENCRYPTION_KEY`.
+- **Authenticated Encryption at Rest (AES-256-GCM)**: Donor identity fields (`donor_name`, `donor_email`, `donor_phone`, `honouree_email`), safeguarding disclosures (`reporter_name`, `reporter_contact`, `incident_location`, `incident_date`, `description`), inquiries (`full_name`, `email`, `message`), volunteer and fundraiser organizer emails, and TOTP secrets are encrypted at rest via `encryptSensitiveText()` using `FIELD_ENCRYPTION_KEY`.
 - **Whistleblower Governance Immutability**: `DELETE /api/admin/safeguarding/:id` returns HTTP 403; authorized officers preserve auditability via `Archived` status and `redactPii: true` PII erasure.
 - **Zero Public PII**:
   - `GET /api/public/bootstrap` strips `donor_email`, `donor_phone`, `honouree_email`, `volunteer_email`, `organizer_email`, `submissions`, and `safeguarding_reports`. Community Voice (`community_verifications`) stores zero reporter identity fields and displays only moderator-verified records.
@@ -27,6 +27,8 @@
   - **Volunteer Hours Log**: Public responses project only `volunteerName`, `district`, `activityTitle`, `activityDate`, and `hours` for `Approved` entries; emails never leave `/api/admin/*`.
   - **Double Opt-In Newsletter**: Stores only `email`, `consentDate`, `status`, and cryptographic confirmation/unsubscribe tokens; double opt-in confirmation is required before `status` becomes `Confirmed`, and every newsletter record includes a tokenized one-click unsubscribe path (`/api/newsletter/unsubscribe/:token`).
   - **Photo Consent Gate**: `canPublishPhotoRecord` blocks publishing hero slides, projects, news articles, or field diaries with images unless `consentRecorded` is checked or `isIllustration` is explicitly set.
+
+- **Encrypted Backups & Retention**: Daily AES-256-GCM backups (`server/backup.ts`) use a key derived from `FIELD_ENCRYPTION_KEY`; only a Super Administrator can create or download them, each action is audit logged, and restore is possible only from the server. `purgeExpiredData()` applies the `/privacy` retention periods, and SQLite `secure_delete` overwrites removed rows.
 
 ## 4. Safe-by-Design AI Controls (`server/ai.ts`)
 - **Secret Isolation**: `GEMINI_API_KEY` stays strictly in `process.env` on the Express server; zero AI keys or client SDK calls are bundled into browser JavaScript.

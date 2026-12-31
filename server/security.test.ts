@@ -6,12 +6,15 @@ import {
   createMfaChallengeToken,
   decryptSensitiveText,
   encryptSensitiveText,
+  consumeTotpCode,
+  generateRecoveryCodes,
   generateTotpCode,
   generateTotpSecret,
   getLoginLockoutStatus,
   recordFailedLoginAttempt,
   safeStringEqual,
   verifyMfaChallengeToken,
+  useRecoveryCode,
   verifyTotpCode,
 } from './security.ts';
 
@@ -71,4 +74,21 @@ test('SHA-256 audit hash chaining detects tampered records', () => {
   const h1Check = computeAuditEntryHash('GENESIS', { ...e1, summary: 'Tampered' });
   assert.notEqual(h1, h1Check);
   assert.equal(safeStringEqual(h1, h1), true);
+});
+
+test('an authenticator code works once per account, and a recovery code works once', () => {
+  const secret = generateTotpSecret();
+  const now = Date.now();
+  const code = generateTotpCode(secret, 0, now);
+  assert.equal(consumeTotpCode('U1', secret, code, now), true);
+  assert.equal(consumeTotpCode('U1', secret, code, now), false);
+  assert.equal(consumeTotpCode('U2', secret, code, now), true);
+
+  const codes = generateRecoveryCodes();
+  assert.equal(new Set(codes).size, 8);
+  assert.match(codes[0], /^\d{4}-\d{4}-\d{4}$/);
+  const left = useRecoveryCode(codes, codes[3].replace(/-/g, ' '))!;
+  assert.equal(left.length, 7);
+  assert.equal(useRecoveryCode(left, codes[3]), null);
+  assert.equal(useRecoveryCode(codes, ''), null);
 });

@@ -34,7 +34,8 @@ AURA Foundation (**Action for Unity, Rights & Advancement**) is a bilingual (Eng
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
 | `GEMINI_API_KEY` | For AI Q&A & Draft Helper | — | Server-side Google GenAI API key (never exposed to browser) |
-| `FIELD_ENCRYPTION_KEY` | Yes in production | Generated and stored in the database | Key (32+ characters) for AES-256-GCM encryption of personal data and TOTP secrets. Keep a backup outside the server: data cannot be read without it |
+| `FIELD_ENCRYPTION_KEY` | Yes in production | Generated and stored in the database | Key (32+ characters) for AES-256-GCM encryption of personal data, TOTP secrets and backups. **No backups are made without it.** Keep a copy outside the server: neither data nor backups can be read without it |
+| `BACKUP_DIR` | Recommended | `data/backups` | Folder for encrypted backups. Point it at a separate disk or mounted storage, so losing the server does not lose the backups |
 | `ADMIN_PASSCODE` | For first setup | — | One-time setup code asked by `/admin` when the first Super Administrator is created. It is not a login password |
 | `PORT` | Optional | `3000` | HTTP server listen port |
 | `APP_URL` | Optional | `http://localhost:3000` | Canonical origin used for `robots.txt` and `sitemap.xml` |
@@ -45,7 +46,7 @@ AURA Foundation (**Action for Unity, Rights & Advancement**) is a bilingual (Eng
 
 ## Admin Control Panel Settings (`/admin`)
 
-1. **Overview & Security**: Metrics summary, instant password updates, and Authenticator App (RFC 6238 TOTP) 2FA enrollment/disabling.
+1. **Overview & Security**: Metrics summary, password updates, moving 2FA to a new phone, and encrypted backups (Super Administrator).
 2. **Startup Program Popup**: Toggle startup modal visibility, auto-fill from a Project ID, and upload cover images.
 3. **Hero Slider / Projects & Updates / News & Editorial**: Full CRUD with Photo Policy consent checkboxes and upload integration.
 4. **Donor Growth & Rates (`growth`)**: Set USD/GBP reference rates + rate date, toggle international/recurring gateway status, manage Project Unit Costs (*"What your gift does"*), and record signed Matching Gift Pledges.
@@ -66,6 +67,16 @@ npm run build     # Builds client bundle into dist/
 npm start         # Runs the production server; needs `npm run build` first
 npm run dev       # Local development only: never expose it to the internet
 ```
+
+---
+
+## Two-Factor Authentication, Backups & Data Retention
+
+- **2FA is mandatory** for every staff account. At first sign-in the panel asks for an authenticator app and shows eight single-use recovery codes. If someone loses both phone and codes, a Super Administrator uses **Team & RBAC → Reset 2FA**. If the only Super Administrator is locked out, run `npm run reset-2fa -- staff@email` on the server.
+- **Backups** run at server start when the newest one is over 24 hours old, and are checked hourly after that. Each `.aurabk` file holds the database and all uploads, is encrypted, and is test-restored before it is kept. One copy per day is kept for seven days.
+- **To restore**: stop the server, make sure `FIELD_ENCRYPTION_KEY` is the key the backup was made with, run `npm run restore -- path/to/file.aurabk`, then start the server. The previous data is moved to `data/before-restore-…`; delete that folder yourself once all is well. Repeat any deletion requests handled after the backup was made.
+- **`data/` must be on a persistent disk.** On hosts with a temporary file system, such as Cloud Run without a mounted volume, a restart erases both the database and the default backup folder.
+- **Retention** (`purgeExpiredData`) applies the periods on `/privacy` hourly: donor details are anonymised after 7 years (active monthly donors are kept), volunteer details after 3 years, and newsletter addresses are deleted on unsubscribe. Amounts and approved hours stay. Contact and partnership forms have no published period yet, so they are kept.
 
 ---
 

@@ -41,7 +41,7 @@ import {
   generateSafeId,
 } from './security.ts';
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+export const DATA_DIR = path.resolve(process.cwd(), 'data');
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
@@ -55,6 +55,7 @@ const DB_PATH = path.join(DATA_DIR, 'aura.db');
 export const db = new Database(DB_PATH);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
+db.pragma('secure_delete = ON'); // overwrite deleted personal data on disk
 
 export function initializeDatabase(): void {
   db.exec(`
@@ -481,6 +482,7 @@ export function initializeDatabase(): void {
   const safeAlterColumns = [
     'ALTER TABLE admin_users ADD COLUMN totp_secret TEXT',
     'ALTER TABLE admin_users ADD COLUMN totp_enabled INTEGER NOT NULL DEFAULT 0',
+    'ALTER TABLE admin_users ADD COLUMN totp_recovery TEXT',
     'ALTER TABLE documents ADD COLUMN file_url TEXT',
     "ALTER TABLE documents ADD COLUMN sha256 TEXT NOT NULL DEFAULT ''",
     "ALTER TABLE hero_slides ADD COLUMN photo_place TEXT NOT NULL DEFAULT ''",
@@ -1771,6 +1773,10 @@ export function deleteAdminSession(token: string): void {
 /** Sign a user out everywhere, except the session given in keepToken. */
 export function deleteUserSessions(userId: string, keepToken = ''): void {
   db.prepare('DELETE FROM admin_sessions WHERE user_id = ? AND token != ?').run(userId, hashSessionToken(keepToken));
+}
+
+export function resetTwoFactor(userId: string): void {
+  db.prepare('UPDATE admin_users SET totp_secret = NULL, totp_enabled = 0, totp_recovery = NULL WHERE id = ?').run(userId);
 }
 
 export function getSettingValue(key: string): string | null {

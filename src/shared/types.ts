@@ -586,3 +586,18 @@ export interface AiCitation {
   url: string;
   sourceType: 'page' | 'project' | 'diary' | 'policy' | 'document' | 'legal';
 }
+
+export interface BackupFile {
+  file: string;
+  sizeBytes: number;
+  createdAt: string;
+}
+
+export interface BackupStatus {
+  /** False when FIELD_ENCRYPTION_KEY is missing; no backups are made then. */
+  keyConfigured: boolean;
+  /** True when BACKUP_DIR points backups somewhere other than the data folder. */
+  separateFolder: boolean;
+  lastError: string | null;
+  backups: BackupFile[];
+}

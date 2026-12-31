@@ -42,6 +42,7 @@ import {
   listUploadedFiles,
   listVolunteerHours,
   mapDonationRow,
+  resetTwoFactor,
   saveExchangeRates,
   saveLegalProfile,
   saveProgramPopup,
@@ -50,6 +51,7 @@ import {
   verifyAuditLogChain,
   writeAuditLog,
 } from './server/db.ts';
+import { BACKUP_DIR, getBackupStatus, runBackup, startMaintenance } from './server/maintenance.ts';
 import {
   AiServiceError,
   answerPublicQuestion,
@@ -60,12 +62,14 @@ import {
   type AuthedRequest,
   buildOtpAuthUri,
   clearFailedLoginAttempts,
+  consumeTotpCode,
   createMfaChallengeToken,
   createRateLimiter,
   createSessionToken,
   decryptSensitiveText,
   detectUploadMagicType,
   encryptSensitiveText,
+  generateRecoveryCodes,
   generateSafeId,
   generateTotpSecret,
   getLoginLockoutStatus,
@@ -76,11 +80,11 @@ import {
   revokeSessionToken,
   safeStringEqual,
   sanitizeText,
+  useRecoveryCode,
   validateStrongPassword,
   verifyEnvPasscode,
   verifyMfaChallengeToken,
   verifyPassword,
-  verifyTotpCode,
 } from './server/security.ts';
 import {
   buildAnnualReportData,
@@ -1000,21 +1004,10 @@ app.get('/api/newsletter/confirm/:token', (req, res) => {
 });
 
 app.get('/api/newsletter/unsubscribe/:token', (req, res) => {
-  const token = sanitizeText(req.params.token, 80);
-  const row = db.prepare('SELECT id FROM newsletter_subscribers WHERE unsubscribe_token = ?').get(token) as
-    | { id: string }
-    | undefined;
-  if (!row) {
-    res.status(404).json({ error: 'Unsubscribe link not found.' });
-    return;
-  }
-  const unsubAt = new Date().toISOString();
-  db.prepare("UPDATE newsletter_subscribers SET status = 'Unsubscribed', unsubscribed_at = ? WHERE id = ?").run(
-    unsubAt,
-    row.id,
-  );
+  // The address is only kept while subscribed. A second click on the link gets the same answer.
+  db.prepare('DELETE FROM newsletter_subscribers WHERE unsubscribe_token = ?').run(sanitizeText(req.params.token, 80));
   if (req.headers.accept?.includes('application/json')) {
-    res.json({ status: 'Unsubscribed', unsubscribedAt: unsubAt });
+    res.json({ status: 'Unsubscribed' });
     return;
   }
   res.redirect('/?newsletter=unsubscribed');
@@ -1324,10 +1317,18 @@ app.post('/api/auth/verify-mfa', authLimiter, (req, res) => {
     return;
   }
   const secret = decryptSensitiveText(String(row.totp_secret));
-  if (!verifyTotpCode(secret, code)) {
+  const recoveryCodes = JSON.parse(decryptSensitiveText(row.totp_recovery as string | null) || '[]') as string[];
+  const codesLeft = useRecoveryCode(recoveryCodes, code);
+  if (!codesLeft && !consumeTotpCode(parsed.userId, secret, code)) {
     recordFailedLoginAttempt(lockoutKey);
-    res.status(401).json({ error: 'Invalid 6-digit authenticator code.' });
+    res.status(401).json({ error: 'This code is not valid or was already used. Wait for the next code and try again.' });
     return;
+  }
+  if (codesLeft) {
+    db.prepare('UPDATE admin_users SET totp_recovery = ? WHERE id = ?').run(
+      encryptSensitiveText(JSON.stringify(codesLeft)),
+      parsed.userId,
+    );
   }
 
   clearFailedLoginAttempts(lockoutKey);
@@ -1340,12 +1341,16 @@ app.post('/api/auth/verify-mfa', authLimiter, (req, res) => {
     totpEnabled: true,
   };
   const token = createSessionToken(user);
-  writeAuditLog(user.email, user.role, 'LOGIN_2FA', 'session', user.id, 'Administrator verified TOTP 2FA and signed in.');
+  writeAuditLog(user.email, user.role, 'LOGIN_2FA', 'session', user.id, codesLeft ? `Administrator signed in with a recovery code (${codesLeft.length} left).` : 'Administrator verified TOTP 2FA and signed in.');
   res.json({ token, user });
 });
 
 app.post('/api/auth/totp/setup', authLimiter, requireAuth, async (req: AuthedRequest, res) => {
   const actor = req.adminUser!;
+  if (actor.totpEnabled) {
+    res.status(409).json({ error: 'Two-factor authentication is already on. Confirm your password to change the phone.' });
+    return;
+  }
   const secret = generateTotpSecret();
   db.prepare(`
     INSERT INTO settings (key, value_json, updated_at)
@@ -1374,18 +1379,20 @@ app.post('/api/auth/totp/confirm', authLimiter, requireAuth, (req: AuthedRequest
     return;
   }
   const secret = decryptSensitiveText(row.value_json);
-  if (!verifyTotpCode(secret, code)) {
+  if (!consumeTotpCode(actor.id, secret, code)) {
     res.status(400).json({ error: 'The 6-digit code did not match. Check your device time and try again.' });
     return;
   }
-  db.prepare('UPDATE admin_users SET totp_secret = ?, totp_enabled = 1 WHERE id = ?').run(
+  const recoveryCodes = generateRecoveryCodes();
+  db.prepare('UPDATE admin_users SET totp_secret = ?, totp_enabled = 1, totp_recovery = ? WHERE id = ?').run(
     encryptSensitiveText(secret),
+    encryptSensitiveText(JSON.stringify(recoveryCodes)),
     actor.id,
   );
   db.prepare('DELETE FROM settings WHERE key = ?').run(`pending_totp_${actor.id}`);
   deleteUserSessions(actor.id, req.authToken);
   writeAuditLog(actor.email, actor.role, 'ENABLE_TOTP_2FA', 'admin_users', actor.id, 'Enabled Authenticator App (TOTP) 2FA.');
-  res.json({ ok: true, totpEnabled: true });
+  res.json({ ok: true, totpEnabled: true, recoveryCodes });
 });
 
 app.post('/api/auth/totp/disable', authLimiter, requireAuth, (req: AuthedRequest, res) => {
@@ -1395,11 +1402,12 @@ app.post('/api/auth/totp/disable', authLimiter, requireAuth, (req: AuthedRequest
     | { password_hash: string }
     | undefined;
   if (!row || !verifyPassword(password, row.password_hash)) {
-    res.status(401).json({ error: 'Current password verification is required to disable 2FA.' });
+    res.status(403).json({ error: 'Current password is incorrect.' });
     return;
   }
-  db.prepare('UPDATE admin_users SET totp_secret = NULL, totp_enabled = 0 WHERE id = ?').run(actor.id);
-  writeAuditLog(actor.email, actor.role, 'DISABLE_TOTP_2FA', 'admin_users', actor.id, 'Disabled Authenticator App (TOTP) 2FA.');
+  resetTwoFactor(actor.id);
+  deleteUserSessions(actor.id, req.authToken);
+  writeAuditLog(actor.email, actor.role, 'DISABLE_TOTP_2FA', 'admin_users', actor.id, 'Removed the authenticator app to set up a new one.');
   res.json({ ok: true, totpEnabled: false });
 });
 
@@ -1430,7 +1438,7 @@ app.post('/api/auth/change-password', authLimiter, requireAuth, (req: AuthedRequ
     .get(actor.id) as { id: string; password_hash: string } | undefined;
 
   if (!row || !verifyPassword(currentPassword, row.password_hash)) {
-    res.status(401).json({ error: 'Current password is incorrect.' });
+    res.status(403).json({ error: 'Current password is incorrect.' });
     return;
   }
 
@@ -1499,6 +1507,7 @@ app.get('/api/admin/dashboard', requireAuth, (req: AuthedRequest, res) => {
   }
   if (role === 'Super Administrator') {
     payload.users = listAdminUsers();
+    payload.backups = getBackupStatus();
   }
 
   res.json(payload);
@@ -2751,6 +2760,40 @@ app.patch('/api/admin/users/:id/password', requireAuth, requireModulePermission(
   res.json({ users: listAdminUsers() });
 });
 
+app.post('/api/admin/users/:id/reset-2fa', requireAuth, requireModulePermission('users'), (req: AuthedRequest, res) => {
+  const id = sanitizeText(req.params.id, 60);
+  const existing = db.prepare('SELECT email FROM admin_users WHERE id = ?').get(id) as { email: string } | undefined;
+  if (!existing) {
+    res.status(404).json({ error: 'User account not found.' });
+    return;
+  }
+  resetTwoFactor(id);
+  deleteUserSessions(id);
+  writeAuditLog(req.adminUser!.email, req.adminUser!.role, 'RESET_2FA', 'admin_users', id, `Reset two-factor authentication for ${existing.email}`);
+  res.json({ users: listAdminUsers() });
+});
+
+app.post('/api/admin/backups', requireAuth, requireModulePermission('users'), async (req: AuthedRequest, res) => {
+  try {
+    const backup = await runBackup();
+    writeAuditLog(req.adminUser!.email, req.adminUser!.role, 'CREATE_BACKUP', 'backups', backup.file, 'Created an encrypted backup');
+    res.status(201).json({ backups: getBackupStatus() });
+  } catch (err) {
+    console.error('Backup failed:', err);
+    res.status(500).json({ error: getBackupStatus().lastError || 'Backup failed.' });
+  }
+});
+
+app.get('/api/admin/backups/:file', requireAuth, requireModulePermission('users'), (req: AuthedRequest, res) => {
+  const backup = getBackupStatus().backups.find((b) => b.file === req.params.file);
+  if (!backup) {
+    res.status(404).json({ error: 'Backup not found.' });
+    return;
+  }
+  writeAuditLog(req.adminUser!.email, req.adminUser!.role, 'DOWNLOAD_BACKUP', 'backups', backup.file, 'Downloaded an encrypted backup');
+  res.attachment(backup.file).sendFile(path.join(BACKUP_DIR, backup.file), { dotfiles: 'allow' });
+});
+
 app.delete('/api/admin/users/:id', requireAuth, requireModulePermission('users'), (req: AuthedRequest, res) => {
   const id = sanitizeText(req.params.id, 60);
   if (id === req.adminUser!.id) {
@@ -3231,6 +3274,7 @@ async function startServer() {
 
   app.listen(port, '0.0.0.0', () => {
     console.log(`AURA Foundation platform listening on http://localhost:${port}`);
+    startMaintenance();
   });
 }
 

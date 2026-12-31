@@ -187,6 +187,32 @@ export function verifyTotpCode(secret: string, candidateCode: string, nowMs = Da
   return false;
 }
 
+const usedTotpCodes = new Map<string, number>();
+
+/** Like verifyTotpCode, but each code works once, so one that was seen or phished cannot be used again. */
+export function consumeTotpCode(userId: string, secret: string, candidateCode: string, nowMs = Date.now()): boolean {
+  if (!verifyTotpCode(secret, candidateCode, nowMs)) return false;
+  for (const [key, expiresAt] of usedTotpCodes) if (expiresAt < nowMs) usedTotpCodes.delete(key);
+  const key = `${userId}:${candidateCode.replace(/\s+/g, '')}`;
+  if (usedTotpCodes.has(key)) return false;
+  usedTotpCodes.set(key, nowMs + 120_000);
+  return true;
+}
+
+/** Eight single-use codes for a lost phone. Digits only, so the numeric keypad can enter them. */
+export function generateRecoveryCodes(): string[] {
+  return Array.from({ length: 8 }, () =>
+    String(crypto.randomInt(1e12)).padStart(12, '0').replace(/(\d{4})(?=\d)/g, '$1-'),
+  );
+}
+
+/** Returns the codes that are left after using one, or null when the code is not valid. */
+export function useRecoveryCode(codes: string[], candidate: string): string[] | null {
+  const digits = candidate.replace(/\D/g, '');
+  const left = codes.filter((code) => !safeStringEqual(code.replace(/\D/g, ''), digits));
+  return left.length < codes.length ? left : null;
+}
+
 export function createMfaChallengeToken(userId: string, email: string): string {
   const exp = Date.now() + MFA_CHALLENGE_TTL_MS;
   const nonce = crypto.randomBytes(12).toString('hex');
@@ -377,6 +403,11 @@ export function requireAuth(req: AuthedRequest, res: Response, next: NextFunctio
   const user = verifySessionToken(token);
   if (!user) {
     res.status(401).json({ error: 'Invalid or expired session token.' });
+    return;
+  }
+  // Until two-factor is set up, a session can only reach the account routes needed to set it up.
+  if (!user.totpEnabled && !req.path.startsWith('/api/auth/')) {
+    res.status(403).json({ error: 'Set up two-factor authentication first.', code: 'MFA_SETUP_REQUIRED' });
     return;
   }
   req.adminUser = user;
