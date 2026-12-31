@@ -1,12 +1,14 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { UI_COPY } from '../i18n/translations';
+import { SafeImage } from './SafeImage';
 import { AuraLogo } from './AuraLogo';
 import { SocialConnectBar } from './SocialConnectBar';
 
-export function Footer() {
-  const { navigate, lang, setLang, setQaOpen } = useApp();
+export function Footer({ onPrivacyChoices }: { onPrivacyChoices: () => void }) {
+  const { bootstrap, navigate, lang, setLang, setQaOpen } = useApp();
   const copy = UI_COPY[lang];
+  const photos = (bootstrap?.gallery || []).slice(0, 6);
 
   return (
     <footer className="bg-[#F4F9F6] border-t border-[#DCE8E2] text-[#153B3A] no-print">
@@ -33,6 +35,24 @@ export function Footer() {
             <p className="text-xs font-mono text-[#007F78] tracking-wide">
               {lang === 'bn' ? 'কর্ম · স্বচ্ছতা · অগ্রগতি' : 'Action · Transparency · Advancement'}
             </p>
+            {photos.length > 0 && (
+              <div className="pt-2 space-y-3">
+                <h3 className="text-sm font-semibold text-[#153B3A]">{lang === 'bn' ? 'গ্যালারি' : 'Gallery'}</h3>
+                <ul className="grid grid-cols-3 gap-2 max-w-xs">
+                  {photos.map((p) => (
+                    <li key={p.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/gallery')}
+                        className="block w-full rounded overflow-hidden border border-[#DCE8E2] hover:border-[#007F78] cursor-pointer"
+                      >
+                        <SafeImage src={p.imageUrl} alt={(lang === 'bn' && p.captionBn) || p.captionEn} className="w-full aspect-[4/3] object-cover" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
 
           {/* Institutional Links */}
@@ -172,6 +192,10 @@ export function Footer() {
           <div className="flex flex-wrap items-center gap-4">
             <button type="button" onClick={() => navigate('/privacy')} className="hover:text-[#007F78] cursor-pointer">
               {lang === 'bn' ? 'গোপনীয়তা ও তথ্য সুরক্ষা নীতি' : 'Privacy & Data Policy'}
+            </button>
+            <span aria-hidden="true">·</span>
+            <button type="button" onClick={onPrivacyChoices} className="hover:text-[#007F78] cursor-pointer">
+              {lang === 'bn' ? 'গোপনীয়তার পছন্দ' : 'Privacy choices'}
             </button>
             <span aria-hidden="true">·</span>
             <button type="button" onClick={() => navigate('/admin')} className="hover:text-[#007F78] font-medium cursor-pointer">

@@ -138,6 +138,14 @@ test('uploads, backups and deletes use the bucket, so another instance sees them
   const { id, fileName, url } = uploaded.json.file;
   assert.deepEqual(objects.get(`uploads/${fileName}`)!.bytes, png);
 
+  const photo = { imageUrl: url, captionEn: 'Tree planting', photoDate: '2027-01-05' };
+  assert.equal((await api('POST', '/api/admin/gallery', photo)).status, 400); // no consent confirmed
+  const published = await api('POST', '/api/admin/gallery', { ...photo, consentRecorded: true });
+  assert.equal(published.status, 201);
+  assert.equal((await api('GET', '/api/public/bootstrap')).json.gallery[0].captionEn, 'Tree planting');
+  assert.equal((await api('DELETE', `/api/admin/gallery/${published.json.gallery[0].id}`)).status, 200);
+  assert.deepEqual((await api('GET', '/api/public/bootstrap')).json.gallery, []);
+
   const other = await start();
   const seen = await fetch(other.base + url);
   assert.equal(seen.headers.get('content-type'), 'image/png');

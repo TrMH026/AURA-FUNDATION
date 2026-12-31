@@ -43,6 +43,13 @@ export function PrivacyPolicyPage() {
       retention: 'Rolling monthly operational totals.',
       publicExposure: 'AI answers strictly from published pages, projects, field diaries, and public legal records.',
     },
+    {
+      category: lang === 'bn' ? 'ব্রাউজার স্টোরেজ ও ফন্ট' : 'Browser Storage & Fonts',
+      stored: 'No cookies. Your answer to the privacy choices banner is kept in your own browser. If you agree: a note that you closed the announcement, and fonts loaded from Google, which receives your IP address.',
+      purpose: 'Remembering your choice, not repeating the announcement, and showing the site in its own typeface.',
+      retention: 'The answer stays until you clear your browser data; the announcement note until you close the tab. Change it anytime under “Privacy choices” in the footer.',
+      publicExposure: 'AURA never receives these notes. No analytics or advertising trackers are used.',
+    },
   ];
 
   return (

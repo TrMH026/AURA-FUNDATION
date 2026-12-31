@@ -1,7 +1,9 @@
-import React, { lazy, Suspense, useEffect } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Footer } from './components/Footer';
 import { Header, InstitutionalUtilityStrip } from './components/Header';
+import { PartnerLogoStrip } from './components/PartnerLogoStrip';
+import { PrivacyBanner } from './components/PrivacyBanner';
 import { ProgramPopupModal } from './components/ProgramPopupModal';
 import { QaAssistantDrawer } from './components/QaAssistantDrawer';
 import { HomePage } from './pages/HomePage';
@@ -21,10 +23,12 @@ import { VerificationPage } from './pages/VerificationPage';
 import { GovernancePage } from './pages/GovernancePage';
 import { PartnerPortalPage } from './pages/PartnerPortalPage';
 import { AnnualReportPage } from './pages/AnnualReportPage';
+import { GalleryPage } from './pages/GalleryPage';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { FieldDiariesPage } from './pages/FieldDiariesPage';
 import { RightsHubPage } from './pages/RightsHubPage';
 import { CommunityVoicePage } from './pages/CommunityVoicePage';
+import { getPrivacyChoices } from './privacyChoices';
 
 // The staff panel is large, so visitors never download it.
 const AdminPage = lazy(() => import('./pages/AdminPage').then((m) => ({ default: m.AdminPage })));
@@ -52,6 +56,7 @@ function NotFound() {
 
 function AppRouter() {
   const { path, lang, loading, error, refreshBootstrap } = useApp();
+  const [privacy, setPrivacy] = useState<'ask' | 'manage' | null>(() => (getPrivacyChoices() ? null : 'ask'));
 
   useEffect(() => {
     const heading = document.querySelector('main h1')?.textContent?.trim();
@@ -101,6 +106,7 @@ function AppRouter() {
     if (path === '/verify') return <VerificationPage />;
     if (path === '/governance') return <GovernancePage />;
     if (path === '/partners') return <PartnerPortalPage />;
+    if (path === '/gallery') return <GalleryPage />;
     if (path === '/privacy') return <PrivacyPolicyPage />;
     if (path === '/donate') return <DonatePage />;
     if (path === '/zakat') return <ZakatPage />;
@@ -134,9 +140,11 @@ function AppRouter() {
           {renderRoute()}
         </Suspense>
       </main>
-      <Footer />
+      {path !== '/admin' && <PartnerLogoStrip />}
+      <Footer onPrivacyChoices={() => setPrivacy('manage')} />
       {!loading && !error && <ProgramPopupModal />}
       <QaAssistantDrawer />
+      {privacy && <PrivacyBanner key={privacy} managing={privacy === 'manage'} onDone={() => setPrivacy(null)} />}
     </div>
   );
 }

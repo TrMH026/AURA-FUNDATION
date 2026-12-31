@@ -124,3 +124,29 @@
     box-shadow: none !important;
   }
 }
+
+.logo-strip {
+  display: flex;
+  width: max-content;
+  animation: logo-strip linear infinite;
+}
+
+.logo-strip:hover,
+.logo-strip:focus-within {
+  animation-play-state: paused;
+}
+
+@keyframes logo-strip {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-strip {
+    width: auto;
+    flex-wrap: wrap;
+    justify-content: center;
+    animation: none;
+  }
+}

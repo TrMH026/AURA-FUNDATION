@@ -6,9 +6,8 @@ import {
   resolveDefaultPopupSegment,
   shouldDisplayProgramPopup,
 } from '../shared/auraLogic';
+import { getPrivacyChoices, POPUP_DISMISS_KEY } from '../privacyChoices';
 import { SafeImage } from './SafeImage';
-
-const POPUP_DISMISS_KEY = 'aura_program_popup_dismissed';
 
 export function ProgramPopupModal() {
   const { bootstrap, path, lang, navigate } = useApp();
@@ -34,6 +33,7 @@ export function ProgramPopupModal() {
 
   const handleClose = () => {
     setDismissed(true);
+    if (!getPrivacyChoices()?.popup) return;
     try {
       window.sessionStorage.setItem(POPUP_DISMISS_KEY, '1');
     } catch {

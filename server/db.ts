@@ -23,6 +23,7 @@ import type {
   NewsItem,
   NewsletterIssue,
   NewsletterSubscriber,
+  GalleryPhoto,
   PartnerItem,
   PersonalFundraiser,
   PolicyItem,
@@ -327,6 +328,16 @@ export function initializeDatabase(): void {
       target_type TEXT NOT NULL,
       target_id TEXT NOT NULL,
       summary TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS gallery_photos (
+      id TEXT PRIMARY KEY,
+      image_url TEXT NOT NULL,
+      caption_en TEXT NOT NULL,
+      caption_bn TEXT NOT NULL,
+      photo_place TEXT NOT NULL,
+      photo_date TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
 
@@ -2007,6 +2018,16 @@ export function listPartners(authorizedOnly = true): PartnerItem[] {
     endDate: String(r.end_date),
     ...(authorizedOnly ? {} : { permissionRef: String(r.permission_ref) }),
   }));
+}
+
+export function listGalleryPhotos(): GalleryPhoto[] {
+  return db
+    .prepare(`
+      SELECT id, image_url AS imageUrl, caption_en AS captionEn, caption_bn AS captionBn,
+        photo_place AS photoPlace, photo_date AS photoDate
+      FROM gallery_photos ORDER BY created_at DESC
+    `)
+    .all() as GalleryPhoto[];
 }
 
 export function mapDonationRow(r: Record<string, unknown>): DonationRecord {

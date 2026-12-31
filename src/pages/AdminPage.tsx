@@ -21,6 +21,7 @@ import type {
   NewsItem,
   NewsletterIssue,
   NewsletterSubscriber,
+  GalleryPhoto,
   PartnerItem,
   PersonalFundraiser,
   PolicyItem,
@@ -55,6 +56,7 @@ import {
   NewsletterDigestTab,
   VolunteerHoursModerationTab,
 } from '../components/admin/AdminGrowthAndCommunityTabs';
+import { GalleryPanel } from '../components/admin/GalleryPanel';
 import { BackupPanel } from '../components/admin/BackupPanel';
 import { TwoFactorSetup } from '../components/admin/TwoFactorSetup';
 
@@ -77,6 +79,7 @@ interface AdminDashboardData {
   policies: PolicyItem[];
   news: NewsItem[];
   partners: PartnerItem[];
+  gallery: GalleryPhoto[];
   legal: LegalProfile;
   funding: FundingOpportunity[];
   submissions: SubmissionItem[];
@@ -1122,13 +1125,25 @@ export function AdminPage() {
 
           {/* TAB: MEDIA & PDF LIBRARY */}
           {activeTab === 'media' && data && (
-            <MediaLibraryTab
-              uploads={uploads}
-              onUploadFile={uploadFileToServer}
-              adminFetch={adminFetch}
-              setStatusMsg={setStatusMsg}
-              setErrMsg={setErrMsg}
-            />
+            <>
+              <MediaLibraryTab
+                uploads={uploads}
+                onUploadFile={uploadFileToServer}
+                adminFetch={adminFetch}
+                setStatusMsg={setStatusMsg}
+                setErrMsg={setErrMsg}
+              />
+              {data.user?.role !== 'Volunteer/Contributor' && (
+                <GalleryPanel
+                  photos={data.gallery}
+                  uploads={uploads}
+                  onUploadFile={uploadFileToServer}
+                  adminFetch={adminFetch}
+                  setStatusMsg={setStatusMsg}
+                  setErrMsg={setErrMsg}
+                />
+              )}
+            </>
           )}
 
           {/* TAB: DONATIONS & LEDGER */}

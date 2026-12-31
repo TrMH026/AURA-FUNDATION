@@ -569,6 +569,15 @@ export interface ProgramPopupConfig {
   updatedAt: string;
 }
 
+export interface GalleryPhoto {
+  id: string;
+  imageUrl: string;
+  captionEn: string;
+  captionBn: string;
+  photoPlace: string;
+  photoDate: string;
+}
+
 export interface UploadedFileItem {
   id: string;
   fileName: string;

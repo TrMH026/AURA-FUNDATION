@@ -13,6 +13,7 @@ import type {
   LegalProfile,
   MatchingPledge,
   NewsItem,
+  GalleryPhoto,
   PartnerItem,
   PersonalFundraiser,
   PolicyItem,
@@ -38,6 +39,7 @@ export interface BootstrapData {
   policies: PolicyItem[];
   news: NewsItem[];
   partners: PartnerItem[];
+  gallery: GalleryPhoto[];
   legal: LegalProfile;
   popup: ProgramPopupConfig;
   exchangeRates: ExchangeRatesConfig;
