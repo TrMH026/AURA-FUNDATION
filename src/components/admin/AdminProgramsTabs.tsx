@@ -13,6 +13,7 @@ import type {
   WorkflowStatus,
 } from '../../shared/types';
 import { formatCurrencyBdt } from '../../shared/auraLogic';
+import { useApp } from '../../context/AppContext';
 import { MediaPickerField } from './MediaPickerField';
 
 export type AdminFetchFn = (url: string, options?: RequestInit) => Promise<unknown>;
@@ -38,6 +39,7 @@ export function PopupTab({
   setStatusMsg,
   setErrMsg,
 }: SharedTabProps & { popup: ProgramPopupConfig; projects: Project[] }) {
+  const { resetPopupDismissal, openProgramPopup } = useApp();
   const [form, setForm] = useState<ProgramPopupConfig>(popup);
   useEffect(() => {
     setForm(popup);
@@ -74,6 +76,7 @@ export function PopupTab({
           } catch {
             // ignore
           }
+          resetPopupDismissal();
           setStatusMsg('Startup Program Highlight Popup updated. Visitors opening the site will see this program announcement.');
         } catch (err) {
           setErrMsg(err instanceof Error ? err.message : 'Could not update startup popup.');
@@ -433,12 +436,21 @@ export function PopupTab({
         </div>
       </div>
 
-      <button
-        type="submit"
-        className="px-5 py-2.5 text-xs font-semibold text-white bg-[#007F78] hover:bg-[#006660] rounded-md cursor-pointer"
-      >
-        Save &amp; Update Startup Popup
-      </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="submit"
+          className="px-5 py-2.5 text-xs font-semibold text-white bg-[#007F78] hover:bg-[#006660] rounded-md cursor-pointer"
+        >
+          Save &amp; Update Startup Popup
+        </button>
+        <button
+          type="button"
+          onClick={() => openProgramPopup(form.defaultSegment || 'event')}
+          className="px-4 py-2.5 text-xs font-semibold text-[#153B3A] bg-[#F4F9F6] hover:bg-[#E7F2EC] border border-[#DCE8E2] rounded-md cursor-pointer"
+        >
+          Preview Live Popup
+        </button>
+      </div>
     </form>
   );
 }

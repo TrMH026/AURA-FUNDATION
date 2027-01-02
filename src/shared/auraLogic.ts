@@ -640,7 +640,9 @@ export function shouldDisplayProgramPopup(
   enabled: boolean,
   currentPath: string,
   dismissedInSession: boolean,
+  manualOpen = false,
 ): boolean {
+  if (manualOpen) return true;
   if (!enabled || dismissedInSession) return false;
   if (currentPath.startsWith('/admin')) return false;
   return true;

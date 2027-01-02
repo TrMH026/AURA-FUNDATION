@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Globe, HelpCircle, Menu, Search, X } from 'lucide-react';
+import { Bell, ChevronDown, Globe, HelpCircle, Menu, Search, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { UI_COPY } from '../i18n/translations';
 import { AuraLogo } from './AuraLogo';
@@ -100,6 +100,7 @@ export function Header() {
   const copy = UI_COPY[lang];
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const navRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -112,6 +113,10 @@ export function Header() {
       if (e.key === 'Escape') {
         setOpenDropdown(null);
         setMobileOpen(false);
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
       }
     };
     document.addEventListener('mousedown', onOutside);
@@ -129,16 +134,19 @@ export function Header() {
   };
 
   return (
-    <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-[#DCE8E2]">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:bg-[#007F78] focus:text-white focus:px-4 focus:py-2 focus:rounded-md focus:text-sm"
-      >
-        Skip to main content
-      </a>
+    <>
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-sm border-b border-[#DCE8E2] no-print">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-3 focus:z-50 focus:bg-[#007F78] focus:text-white focus:px-4 focus:py-2 focus:rounded-md focus:text-sm"
+        >
+          Skip to main content
+        </a>
 
-      {/* Strict 3-Zone Top Bar Contract: Brand — Concise Single-Line Nav — Primary Donate Action */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-8">
+        <InstitutionalUtilityStrip onOpenSearch={() => setSearchOpen(true)} />
+
+        {/* Strict 3-Zone Top Bar Contract: Brand — Concise Single-Line Nav — Primary Donate Action */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-8">
         {/* Zone 1: Single-element Brand Mark */}
         <a
           href="/"
@@ -302,40 +310,34 @@ export function Header() {
           </div>
         </div>
       )}
-    </header>
+      </header>
+      <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+    </>
   );
 }
 
 /**
- * Compact operational utility strip inside main pages for quick EN/বাংলা switching,
- * Institutional Verification, Safeguarding Reporting, and Admin Portal access —
- * keeping the top <header> strictly 3-zone and uncluttered.
+ * Compact operational utility strip pinned at the very top of the sticky header
+ * for quick verification, reporting, social links, event announcements, search, QA, and EN/বাংলা switching.
  */
-export function InstitutionalUtilityStrip() {
-  const { lang, setLang, navigate, setQaOpen } = useApp();
+export function InstitutionalUtilityStrip({ onOpenSearch }: { onOpenSearch?: () => void }) {
+  const { lang, setLang, navigate, setQaOpen, bootstrap, openProgramPopup } = useApp();
   const copy = UI_COPY[lang];
-  const [searchOpen, setSearchOpen] = useState(false);
-
-  useEffect(() => {
-    const onShortcut = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setSearchOpen((prev) => !prev);
-      }
-    };
-    window.addEventListener('keydown', onShortcut);
-    return () => window.removeEventListener('keydown', onShortcut);
-  }, []);
+  const popupActive = Boolean(bootstrap?.popup?.enabled);
+  const hasEventSegment = Boolean(
+    bootstrap?.popup?.eventEnabled && (bootstrap?.popup?.eventTitleEn || bootstrap?.popup?.eventTitleBn || '').trim(),
+  );
 
   return (
-    <>
-      <div className="bg-[#F4F9F6] border-b border-[#DCE8E2] no-print">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-[#536765]">
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className="hidden md:inline font-medium text-[#153B3A]">{copy.brandOfficial}</span>
-            <span aria-hidden="true" className="hidden md:inline">·</span>
-            <span className="hidden sm:inline">{lang === 'bn' ? 'বাংলাদেশ' : 'Bangladesh'}</span>
-            <span aria-hidden="true" className="hidden sm:inline">·</span>
+    <div className="bg-[#F4F9F6] border-b border-[#DCE8E2] no-print">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-1.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-x-3 gap-y-1.5 text-xs text-[#536765]">
+          <div className="flex items-center gap-x-2 whitespace-nowrap min-w-0">
+            <span className="hidden 2xl:inline font-medium text-[#153B3A]">{copy.brandOfficial}</span>
+            <span aria-hidden="true" className="hidden 2xl:inline">·</span>
+            <span className="hidden xl:inline 2xl:hidden font-medium text-[#153B3A]">AURA Foundation</span>
+            <span aria-hidden="true" className="hidden xl:inline 2xl:hidden">·</span>
+            <span className="hidden lg:inline">{lang === 'bn' ? 'বাংলাদেশ' : 'Bangladesh'}</span>
+            <span aria-hidden="true" className="hidden lg:inline">·</span>
             <button
               type="button"
               onClick={() => navigate('/verify')}
@@ -353,15 +355,42 @@ export function InstitutionalUtilityStrip() {
             </button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto">
-            <SocialConnectBar variant="compact" includeEmail />
-            <div className="flex items-center gap-2 sm:gap-2.5">
+          <div className="flex flex-wrap lg:flex-nowrap items-center justify-between lg:justify-end gap-2 w-full lg:w-auto shrink-0">
+            <SocialConnectBar variant="compact" includeEmail className="shrink-0" />
+            <div className="flex flex-wrap lg:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
               <span aria-hidden="true" className="hidden sm:inline text-[#DCE8E2]">|</span>
+              {popupActive && (
+                <button
+                  type="button"
+                  onClick={() => openProgramPopup(hasEventSegment ? 'event' : 'program')}
+                  aria-label={
+                    hasEventSegment
+                      ? lang === 'bn'
+                        ? 'নতুন ইভেন্ট ও ঘোষণা পপ-আপ দেখুন'
+                        : 'Open new event and program announcement'
+                      : lang === 'bn'
+                        ? 'চলমান কর্মসূচির ঘোষণা দেখুন'
+                        : 'Open program announcement'
+                  }
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#DCE8E2] bg-white hover:border-[#007F78] text-[#153B3A] font-medium cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Bell className="w-3.5 h-3.5 text-[#007F78]" aria-hidden="true" />
+                  <span>
+                    {hasEventSegment
+                      ? lang === 'bn'
+                        ? 'ইভেন্ট নোটিশ'
+                        : 'New Event'
+                      : lang === 'bn'
+                        ? 'ঘোষণা'
+                        : 'Notice'}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setSearchOpen(true)}
+                onClick={() => onOpenSearch?.()}
                 aria-label={lang === 'bn' ? 'ওয়েবসাইট অনুসন্ধান করুন' : 'Search website'}
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border border-[#DCE8E2] bg-white hover:border-[#007F78] text-[#153B3A] font-medium cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#DCE8E2] bg-white hover:border-[#007F78] text-[#153B3A] font-medium cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Search className="w-3.5 h-3.5 text-[#007F78]" aria-hidden="true" />
                 <span>{lang === 'bn' ? 'খুঁজুন' : 'Search'}</span>
@@ -369,18 +398,18 @@ export function InstitutionalUtilityStrip() {
               <button
                 type="button"
                 onClick={() => setQaOpen(true)}
-                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border border-[#DCE8E2] bg-white hover:border-[#007F78] text-[#007F78] font-medium cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#DCE8E2] bg-white hover:border-[#007F78] text-[#007F78] font-medium cursor-pointer whitespace-nowrap shrink-0"
               >
                 <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{lang === 'bn' ? 'জিজ্ঞাসা করুন' : 'Ask AURA'}</span>
               </button>
-              <div className="inline-flex items-center gap-1.5" role="group" aria-label="Language switcher">
+              <div className="inline-flex items-center gap-1 shrink-0" role="group" aria-label="Language switcher">
                 <Globe className="w-3.5 h-3.5 text-[#007F78]" aria-hidden="true" />
                 <button
                   type="button"
                   onClick={() => setLang('en')}
                   aria-pressed={lang === 'en'}
-                  className={`px-1.5 py-0.5 rounded cursor-pointer whitespace-nowrap ${
+                  className={`px-1 py-0.5 rounded cursor-pointer whitespace-nowrap ${
                     lang === 'en' ? 'font-semibold text-[#153B3A] underline underline-offset-4 decoration-[#42B86B]' : 'text-[#536765] hover:text-[#153B3A]'
                   }`}
                 >
@@ -391,7 +420,7 @@ export function InstitutionalUtilityStrip() {
                   type="button"
                   onClick={() => setLang('bn')}
                   aria-pressed={lang === 'bn'}
-                  className={`px-1.5 py-0.5 rounded cursor-pointer whitespace-nowrap ${
+                  className={`px-1 py-0.5 rounded cursor-pointer whitespace-nowrap ${
                     lang === 'bn' ? 'font-semibold text-[#153B3A] underline underline-offset-4 decoration-[#42B86B]' : 'text-[#536765] hover:text-[#153B3A]'
                   }`}
                 >
@@ -402,7 +431,5 @@ export function InstitutionalUtilityStrip() {
           </div>
         </div>
       </div>
-      <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
-    </>
   );
 }

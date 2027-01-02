@@ -18,7 +18,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
-    scroll-padding-top: 84px;
+    scroll-padding-top: 116px;
     color: #153B3A;
     background-color: #FFFFFF;
     font-family: var(--font-sans);

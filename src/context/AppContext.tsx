@@ -88,6 +88,12 @@ interface AppContextValue {
   logout: () => Promise<void>;
   qaOpen: boolean;
   setQaOpen: (open: boolean) => void;
+  popupManualOpen: boolean;
+  popupPreferredSegment: 'event' | 'program' | null;
+  popupDismissalResetTick: number;
+  openProgramPopup: (segment?: 'event' | 'program') => void;
+  closeManualProgramPopup: () => void;
+  resetPopupDismissal: () => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -114,6 +120,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [qaOpen, setQaOpen] = useState<boolean>(false);
+  const [popupManualOpen, setPopupManualOpen] = useState<boolean>(false);
+  const [popupPreferredSegment, setPopupPreferredSegment] = useState<'event' | 'program' | null>(null);
+  const [popupDismissalResetTick, setPopupDismissalResetTick] = useState<number>(0);
 
   // Strictly in-memory session state (never localStorage or sessionStorage)
   const [authToken, setAuthToken] = useState<string | null>(null);
@@ -166,10 +175,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setPath(targetClean);
       setSearch(querySuffix);
       if (hashPart) {
-        setTimeout(() => {
-          const el = document.getElementById(hashPart);
-          if (el) el.scrollIntoView({ behavior: 'smooth' });
-        }, 80);
+        window.requestAnimationFrame(() => {
+          setTimeout(() => {
+            const el = document.getElementById(hashPart);
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }, 120);
+        });
       } else {
         window.scrollTo({ top: 0, behavior: 'auto' });
       }
@@ -206,6 +217,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setAdminUser(null);
   }, [authToken]);
 
+  const openProgramPopup = useCallback((preferredSegment?: 'event' | 'program') => {
+    setPopupPreferredSegment(preferredSegment ?? null);
+    setPopupManualOpen(true);
+  }, []);
+
+  const closeManualProgramPopup = useCallback(() => {
+    setPopupManualOpen(false);
+    setPopupPreferredSegment(null);
+  }, []);
+
+  const resetPopupDismissal = useCallback(() => {
+    setPopupDismissalResetTick((n) => n + 1);
+  }, []);
+
   return (
     <AppContext.Provider
       value={{
@@ -224,6 +249,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         logout,
         qaOpen,
         setQaOpen,
+        popupManualOpen,
+        popupPreferredSegment,
+        popupDismissalResetTick,
+        openProgramPopup,
+        closeManualProgramPopup,
+        resetPopupDismissal,
       }}
     >
       {children}

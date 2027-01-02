@@ -1,7 +1,7 @@
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Footer } from './components/Footer';
-import { Header, InstitutionalUtilityStrip } from './components/Header';
+import { Header } from './components/Header';
 import { PartnerLogoStrip } from './components/PartnerLogoStrip';
 import { PrivacyBanner } from './components/PrivacyBanner';
 import { ProgramPopupModal } from './components/ProgramPopupModal';
@@ -135,7 +135,6 @@ function AppRouter() {
     <div className="min-h-screen flex flex-col bg-white text-[#153B3A]">
       <Header />
       <main id="main-content" className="flex-1">
-        <InstitutionalUtilityStrip />
         <Suspense fallback={<p role="status" className="py-24 text-center text-sm text-[#536765]">Loading...</p>}>
           {renderRoute()}
         </Suspense>

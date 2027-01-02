@@ -10,7 +10,16 @@ import { getPrivacyChoices, POPUP_DISMISS_KEY } from '../privacyChoices';
 import { SafeImage } from './SafeImage';
 
 export function ProgramPopupModal() {
-  const { bootstrap, path, lang, navigate } = useApp();
+  const {
+    bootstrap,
+    path,
+    lang,
+    navigate,
+    popupManualOpen,
+    popupPreferredSegment,
+    popupDismissalResetTick,
+    closeManualProgramPopup,
+  } = useApp();
   const popup = bootstrap?.popup;
 
   const [dismissed, setDismissed] = useState<boolean>(() => {
@@ -26,12 +35,19 @@ export function ProgramPopupModal() {
   );
 
   useEffect(() => {
-    if (popup) {
-      setSegment(resolveDefaultPopupSegment(popup));
+    if (popupDismissalResetTick > 0) {
+      setDismissed(false);
     }
-  }, [popup]);
+  }, [popupDismissalResetTick]);
+
+  useEffect(() => {
+    if (popup) {
+      setSegment(popupPreferredSegment || resolveDefaultPopupSegment(popup));
+    }
+  }, [popup, popupPreferredSegment]);
 
   const handleClose = () => {
+    closeManualProgramPopup();
     setDismissed(true);
     if (!getPrivacyChoices()?.popup) return;
     try {
@@ -41,8 +57,12 @@ export function ProgramPopupModal() {
     }
   };
 
+  const visible = Boolean(
+    popup && shouldDisplayProgramPopup(popup.enabled, path, dismissed, popupManualOpen),
+  );
+
   useEffect(() => {
-    if (!popup || !shouldDisplayProgramPopup(popup.enabled, path, dismissed)) return;
+    if (!visible) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         handleClose();
@@ -50,9 +70,9 @@ export function ProgramPopupModal() {
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [popup, path, dismissed]);
+  }, [visible]);
 
-  if (!popup || !shouldDisplayProgramPopup(popup.enabled, path, dismissed)) {
+  if (!popup || !visible) {
     return null;
   }
 
@@ -114,7 +134,7 @@ export function ProgramPopupModal() {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#153B3A]/65 backdrop-blur-xs"
+      className="fixed inset-0 z-[70] flex items-center justify-center p-3 sm:p-4 bg-[#153B3A]/65 backdrop-blur-xs overflow-y-auto"
       role="dialog"
       aria-modal="true"
       aria-labelledby="aura-program-popup-title"
@@ -122,18 +142,18 @@ export function ProgramPopupModal() {
         if (e.target === e.currentTarget) handleClose();
       }}
     >
-      <div className="relative w-full max-w-2xl bg-white border border-[#DCE8E2] rounded-xl shadow-2xl overflow-hidden">
+      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-white border border-[#DCE8E2] rounded-xl shadow-2xl">
         <button
           type="button"
           onClick={handleClose}
           aria-label={lang === 'bn' ? 'পপ-আপ বন্ধ করুন' : 'Close announcement'}
-          className="absolute top-3 right-3 z-10 inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/90 hover:bg-white text-[#153B3A] border border-[#DCE8E2] shadow-sm cursor-pointer"
+          className="absolute top-3 right-3 z-10 inline-flex items-center justify-center w-9 h-9 rounded-full bg-white/95 hover:bg-white text-[#153B3A] border border-[#DCE8E2] shadow-sm cursor-pointer"
         >
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
 
         <div className="grid grid-cols-1 md:grid-cols-12">
-          <div className="md:col-span-5 relative h-48 md:h-auto bg-[#F4F9F6] border-b md:border-b-0 md:border-r border-[#DCE8E2]">
+          <div className="md:col-span-5 relative h-36 sm:h-48 md:h-auto bg-[#F4F9F6] border-b md:border-b-0 md:border-r border-[#DCE8E2]">
             <SafeImage
               src={popup.imageUrl || '/src/assets/images/hero_community_education_1795800126023.jpg'}
               alt={title}

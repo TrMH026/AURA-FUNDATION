@@ -386,12 +386,14 @@ test('validateUploadMeta enforces safe extensions and size limits for images and
   assert.equal(validateUploadMeta('huge.pdf', 'pdf', 25 * 1024 * 1024).valid, false);
 });
 
-test('shouldDisplayProgramPopup respects enabled flag, dismissal state, and skips admin route', () => {
+test('shouldDisplayProgramPopup respects enabled flag, dismissal state, manual open, and skips admin route', () => {
   assert.equal(shouldDisplayProgramPopup(true, '/', false), true);
   assert.equal(shouldDisplayProgramPopup(true, '/projects', false), true);
   assert.equal(shouldDisplayProgramPopup(true, '/admin', false), false);
   assert.equal(shouldDisplayProgramPopup(true, '/', true), false);
   assert.equal(shouldDisplayProgramPopup(false, '/', false), false);
+  assert.equal(shouldDisplayProgramPopup(true, '/', true, true), true);
+  assert.equal(shouldDisplayProgramPopup(true, '/admin', false, true), true);
 });
 
 test('popup, media, growth, and community modules respect RBAC permissions', () => {

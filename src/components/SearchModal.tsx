@@ -137,7 +137,7 @@ export function SearchModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-[#153B3A]/60 backdrop-blur-xs flex items-start justify-center p-4 pt-16 sm:pt-24"
+      className="fixed inset-0 z-[70] bg-[#153B3A]/60 backdrop-blur-xs flex items-start justify-center p-4 pt-16 sm:pt-24"
       role="dialog"
       aria-modal="true"
       aria-label={lang === 'bn' ? 'ওয়েবসাইট অনুসন্ধান' : 'Search AURA Foundation'}
