@@ -15,7 +15,7 @@
     "test": "tsx --test src/shared/auraLogic.test.ts server/security.test.ts server/db.test.ts server/maintenance.test.ts server/cloud-storage.test.ts server/attacks.test.ts"
   },
   "dependencies": {
-    "@google/genai": "^2.4.0",
+    "@google/genai": "^3.12.0",
     "@tailwindcss/vite": "^4.3.3",
     "@types/better-sqlite3": "^9.6.0",
     "@types/qrcode": "^1.5.6",
