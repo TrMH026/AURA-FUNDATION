@@ -45,7 +45,7 @@ export function PrivacyPolicyPage() {
     },
     {
       category: lang === 'bn' ? 'ব্রাউজার স্টোরেজ ও ফন্ট' : 'Browser Storage & Fonts',
-      stored: 'No cookies. Your answer to the privacy choices banner is kept in your own browser. If you agree: a note that you closed the announcement, and fonts loaded from Google, which receives your IP address.',
+      stored: 'No cookies. Your answer to the privacy choices banner is kept in your own browser. If you agree: a note that you closed the announcement, and fonts loaded from Google, which receives your IP address. If you press play on a gallery video, the video service (such as YouTube or Vimeo) receives your IP address and may store data in your browser.',
       purpose: 'Remembering your choice, not repeating the announcement, and showing the site in its own typeface.',
       retention: 'The answer stays until you clear your browser data; the announcement note until you close the tab. Change it anytime under “Privacy choices” in the footer.',
       publicExposure: 'AURA never receives these notes. No analytics or advertising trackers are used.',

@@ -24,6 +24,7 @@ import type {
   NewsletterIssue,
   NewsletterSubscriber,
   GalleryPhoto,
+  GalleryVideoItem,
   PartnerItem,
   PersonalFundraiser,
   PolicyItem,
@@ -338,6 +339,20 @@ export function initializeDatabase(): void {
       caption_bn TEXT NOT NULL,
       photo_place TEXT NOT NULL,
       photo_date TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS gallery_videos (
+      id TEXT PRIMARY KEY,
+      title_en TEXT NOT NULL,
+      title_bn TEXT NOT NULL,
+      category TEXT NOT NULL,
+      video_url TEXT NOT NULL,
+      location TEXT NOT NULL,
+      recorded_date TEXT NOT NULL,
+      description_en TEXT NOT NULL,
+      description_bn TEXT NOT NULL,
+      status TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
 
@@ -2028,6 +2043,16 @@ export function listGalleryPhotos(): GalleryPhoto[] {
       FROM gallery_photos ORDER BY created_at DESC
     `)
     .all() as GalleryPhoto[];
+}
+
+export function listGalleryVideos(): GalleryVideoItem[] {
+  return db
+    .prepare(`
+      SELECT id, title_en AS titleEn, title_bn AS titleBn, category, video_url AS videoUrl, location,
+        recorded_date AS recordedDate, description_en AS descriptionEn, description_bn AS descriptionBn, status
+      FROM gallery_videos ORDER BY created_at DESC
+    `)
+    .all() as GalleryVideoItem[];
 }
 
 export function mapDonationRow(r: Record<string, unknown>): DonationRecord {

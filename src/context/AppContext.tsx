@@ -49,7 +49,7 @@ export interface BootstrapData {
   fundraisers: PersonalFundraiser[];
   volunteerLogs: VolunteerHourEntry[];
   fieldDiaries: FieldDiaryEntry[];
-  videos?: GalleryVideoItem[];
+  videos: GalleryVideoItem[];
   communityVerifications?: CommunityVerification[];
   verifiedSummary: {
     activeOrFundraisingProjects: number;

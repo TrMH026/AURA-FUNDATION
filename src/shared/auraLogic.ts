@@ -489,6 +489,31 @@ export function isSafeUrl(rawUrl: string): boolean {
   }
 }
 
+/** Player address for a YouTube, Vimeo or https .mp4 link, or null when the link is not one of those. */
+export function parseVideoUrl(rawUrl: string): { kind: 'embed' | 'file'; src: string } | null {
+  let url: URL;
+  try {
+    url = new URL((rawUrl || '').trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:') return null;
+  const host = url.hostname.replace(/^(www|m)\./, '');
+  const parts = url.pathname.split('/').filter(Boolean);
+  if (host === 'youtu.be' || host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    const id =
+      host === 'youtu.be' ? parts[0] : ['embed', 'shorts', 'live'].includes(parts[0]) ? parts[1] : url.searchParams.get('v');
+    return id && /^[\w-]{11}$/.test(id) ? { kind: 'embed', src: `https://www.youtube-nocookie.com/embed/${id}` } : null;
+  }
+  if (host === 'vimeo.com' || host === 'player.vimeo.com') {
+    const [id, key] = parts[0] === 'video' ? [parts[1], url.searchParams.get('h')] : parts;
+    if (!/^\d+$/.test(id || '')) return null;
+    // Unlisted Vimeo videos only play with their key.
+    return { kind: 'embed', src: `https://player.vimeo.com/video/${id}?dnt=1${/^\w+$/.test(key || '') ? `&h=${key}` : ''}` };
+  }
+  return /\.mp4$/i.test(url.pathname) ? { kind: 'file', src: url.href } : null;
+}
+
 export type AdminModule =
   | 'overview'
   | 'popup'

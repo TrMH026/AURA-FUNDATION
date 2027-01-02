@@ -148,6 +148,24 @@ test('uploads, backups and deletes use the bucket, so another instance sees them
   assert.equal((await api('DELETE', `/api/admin/gallery/${published.json.gallery[0].id}`)).status, 200);
   assert.deepEqual((await api('GET', '/api/public/bootstrap')).json.gallery, []);
 
+  const bootstrap = async () => (await api('GET', '/api/public/bootstrap')).json;
+  const video = { titleEn: 'Field visit', videoUrl: 'https://youtu.be/abcdefghi_1' };
+  assert.equal((await api('POST', '/api/admin/videos', video)).status, 400); // no consent confirmed
+  assert.equal((await api('POST', '/api/admin/videos', { ...video, videoUrl: 'https://example.org/x', consentRecorded: true })).status, 400);
+  const draft = (await api('POST', '/api/admin/videos', { ...video, status: 'Draft' })).json.videos[0];
+  assert.deepEqual((await bootstrap()).videos, []); // drafts stay private
+  const saved = await api('POST', '/api/admin/videos', { ...draft, status: 'Published', consentRecorded: true });
+  assert.deepEqual([saved.status, saved.json.videos.length], [201, 1]); // edited, not duplicated
+  assert.equal((await bootstrap()).videos[0].titleEn, 'Field visit');
+  assert.equal((await api('DELETE', `/api/admin/videos/${draft.id}`)).status, 200);
+  assert.deepEqual((await bootstrap()).videos, []);
+
+  const socialLinks = { tiktok: 'https://www.tiktok.com/@aura', x: 'https://x.com/aura' };
+  assert.equal((await api('PUT', '/api/admin/legal-profile', { socialLinks })).status, 200);
+  const links = (await bootstrap()).legal.socialLinks;
+  assert.deepEqual([links.tiktok, links.x], [socialLinks.tiktok, socialLinks.x]);
+  assert.equal((await api('PUT', '/api/admin/legal-profile', { socialLinks: { x: 'javascript:alert(1)' } })).status, 400);
+
   const other = await start();
   const seen = await fetch(other.base + url);
   assert.equal(seen.headers.get('content-type'), 'image/png');

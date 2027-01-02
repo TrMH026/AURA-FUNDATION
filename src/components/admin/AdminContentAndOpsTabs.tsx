@@ -1545,9 +1545,23 @@ export function FundingTab({
 /* ============================================================================
  * 10. MEDIA & PDF LIBRARY TAB (UPLOAD & DELETE FILES)
  * ========================================================================== */
+const EMPTY_VIDEO = {
+  id: '',
+  titleEn: '',
+  titleBn: '',
+  category: 'Field Activity',
+  videoUrl: '',
+  location: 'Bangladesh',
+  recordedDate: '',
+  descriptionEn: '',
+  descriptionBn: '',
+  status: 'Published' as WorkflowStatus,
+  consentRecorded: false,
+};
+
 export function MediaLibraryTab({
   uploads,
-  videos = [],
+  videos,
   onUploadFile,
   adminFetch,
   setStatusMsg,
@@ -1559,18 +1573,7 @@ export function MediaLibraryTab({
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
 
-  const [videoForm, setVideoForm] = useState({
-    id: '',
-    titleEn: '',
-    titleBn: '',
-    category: 'Field Activity',
-    videoUrl: '',
-    location: 'Bangladesh',
-    recordedDate: new Date().toISOString().slice(0, 10),
-    descriptionEn: '',
-    descriptionBn: '',
-    status: 'Published' as WorkflowStatus,
-  });
+  const [videoForm, setVideoForm] = useState(EMPTY_VIDEO);
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>, kind: 'image' | 'pdf') => {
     const file = e.target.files?.[0];
@@ -1744,6 +1747,7 @@ export function MediaLibraryTab({
       </div>
 
       {/* Video Gallery CRUD Manager */}
+      {videos && (
       <div className="bg-white border border-[#DCE8E2] rounded-lg p-6 space-y-5">
         <div className="flex items-center gap-2">
           <Video className="w-5 h-5 text-[#007F78]" aria-hidden="true" />
@@ -1762,7 +1766,7 @@ export function MediaLibraryTab({
                 <div>
                   <div className="font-semibold text-[#153B3A]">{v.titleEn}</div>
                   <div className="text-xs text-[#536765]">
-                    {v.category} · {v.location} · {v.recordedDate} · {v.status}
+                    {[v.category, v.location, v.recordedDate, v.status].filter(Boolean).join(' · ')}
                   </div>
                 </div>
                 <div className="flex items-center gap-3 text-xs font-semibold">
@@ -1780,6 +1784,7 @@ export function MediaLibraryTab({
                         descriptionEn: v.descriptionEn,
                         descriptionBn: v.descriptionBn,
                         status: v.status,
+                        consentRecorded: false,
                       })
                     }
                     className="text-[#007F78] hover:underline cursor-pointer"
@@ -1814,19 +1819,8 @@ export function MediaLibraryTab({
                 method: 'POST',
                 body: JSON.stringify(videoForm),
               });
-              setStatusMsg('Video entry saved to Public Gallery.');
-              setVideoForm({
-                id: '',
-                titleEn: '',
-                titleBn: '',
-                category: 'Field Activity',
-                videoUrl: '',
-                location: 'Bangladesh',
-                recordedDate: new Date().toISOString().slice(0, 10),
-                descriptionEn: '',
-                descriptionBn: '',
-                status: 'Published',
-              });
+              setStatusMsg(videoForm.status === 'Draft' ? 'Video saved as a draft.' : 'Video published on the gallery page.');
+              setVideoForm(EMPTY_VIDEO);
             } catch (err) {
               setErrMsg(err instanceof Error ? err.message : 'Could not save video.');
             }
@@ -1841,18 +1835,7 @@ export function MediaLibraryTab({
               <button
                 type="button"
                 onClick={() =>
-                  setVideoForm({
-                    id: '',
-                    titleEn: '',
-                    titleBn: '',
-                    category: 'Field Activity',
-                    videoUrl: '',
-                    location: 'Bangladesh',
-                    recordedDate: new Date().toISOString().slice(0, 10),
-                    descriptionEn: '',
-                    descriptionBn: '',
-                    status: 'Published',
-                  })
+                  setVideoForm(EMPTY_VIDEO)
                 }
                 className="text-xs text-[#536765] hover:underline cursor-pointer"
               >
@@ -1893,6 +1876,26 @@ export function MediaLibraryTab({
               onChange={(e) => setVideoForm({ ...videoForm, location: e.target.value })}
               className="px-3 py-2 bg-white border border-[#DCE8E2] rounded"
             />
+            <label className="space-y-1">
+              <span className="block text-[#536765]">Recording date (optional)</span>
+              <input
+                type="date"
+                value={videoForm.recordedDate}
+                onChange={(e) => setVideoForm({ ...videoForm, recordedDate: e.target.value })}
+                className="w-full px-3 py-2 bg-white border border-[#DCE8E2] rounded"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[#536765]">Status</span>
+              <select
+                value={videoForm.status}
+                onChange={(e) => setVideoForm({ ...videoForm, status: e.target.value as WorkflowStatus })}
+                className="w-full px-3 py-2 bg-white border border-[#DCE8E2] rounded"
+              >
+                <option value="Published">Published</option>
+                <option value="Draft">Draft (not public)</option>
+              </select>
+            </label>
           </div>
           <textarea
             rows={2}
@@ -1901,6 +1904,25 @@ export function MediaLibraryTab({
             onChange={(e) => setVideoForm({ ...videoForm, descriptionEn: e.target.value })}
             className="w-full px-3 py-2 text-xs bg-white border border-[#DCE8E2] rounded"
           />
+          <textarea
+            rows={2}
+            placeholder="Brief description (Bangla)"
+            value={videoForm.descriptionBn}
+            onChange={(e) => setVideoForm({ ...videoForm, descriptionBn: e.target.value })}
+            className="w-full px-3 py-2 text-xs bg-white border border-[#DCE8E2] rounded"
+          />
+          {videoForm.status === 'Published' && (
+            <label className="flex items-start gap-2 text-xs text-[#153B3A]">
+              <input
+                type="checkbox"
+                required
+                checked={videoForm.consentRecorded}
+                onChange={(e) => setVideoForm({ ...videoForm, consentRecorded: e.target.checked })}
+                className="mt-0.5 w-4 h-4 shrink-0"
+              />
+              <span>Everyone recognisable in this video gave recorded consent to publish it, and for children a parent or guardian did. *</span>
+            </label>
+          )}
           <button
             type="submit"
             className="px-4 py-2 text-xs font-semibold text-white bg-[#007F78] hover:bg-[#006660] rounded cursor-pointer"
@@ -1909,6 +1931,7 @@ export function MediaLibraryTab({
           </button>
         </form>
       </div>
+      )}
     </div>
   );
 }

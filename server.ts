@@ -32,6 +32,7 @@ import {
   listNewsletterIssues,
   listNewsletterSubscribers,
   listGalleryPhotos,
+  listGalleryVideos,
   listPartners,
   listPersonalFundraisers,
   listPolicies,
@@ -108,6 +109,7 @@ import {
   getActiveHeroSlides,
   getPartnerInputError,
   isSafeUrl,
+  parseVideoUrl,
   normalizeWhatsappUrl,
   sumApprovedVolunteerHours,
   validateDonationInput,
@@ -141,7 +143,7 @@ app.use((req, res, next) => {
   const frameAncestors = isProd ? " frame-ancestors 'self';" : '';
   res.setHeader(
     'Content-Security-Policy',
-    `default-src 'self'; ${scriptSrc} style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; ${connectSrc} object-src 'none'; base-uri 'self'; form-action 'self';${frameAncestors}`,
+    `default-src 'self'; ${scriptSrc} style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; ${connectSrc} frame-src 'self' https://www.youtube-nocookie.com https://player.vimeo.com; media-src 'self' https:; object-src 'none'; base-uri 'self'; form-action 'self';${frameAncestors}`,
   );
   if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
@@ -332,6 +334,7 @@ app.get('/api/public/bootstrap', (_req, res) => {
     news,
     partners,
     gallery: listGalleryPhotos(),
+    videos: listGalleryVideos().filter((v) => v.status === 'Published'),
     legal,
     popup,
     exchangeRates,
@@ -1509,6 +1512,7 @@ app.get('/api/admin/dashboard', requireAuth, (req: AuthedRequest, res) => {
     news: listNews(false),
     partners: listPartners(!can('governance')),
     gallery: listGalleryPhotos(),
+    videos: listGalleryVideos(),
     legal: getLegalProfile(),
     funding: can('funding') ? listFundingOpportunities() : [],
     submissions: can('submissions') ? listSubmissions() : [],
@@ -2315,6 +2319,8 @@ app.put('/api/admin/legal-profile', requireAuth, requireModulePermission('govern
     instagram: String(rawSocialLinks.instagram || '').trim(),
     youtube: String(rawSocialLinks.youtube || '').trim(),
     whatsapp: normalizeWhatsappUrl(String(rawSocialLinks.whatsapp || '')) || String(rawSocialLinks.whatsapp || '').trim(),
+    tiktok: String(rawSocialLinks.tiktok || '').trim(),
+    x: String(rawSocialLinks.x || '').trim(),
   };
   for (const url of Object.values(socialLinks)) {
     if (typeof url === 'string' && url.length > 0 && !isSafeUrl(url)) {
@@ -2524,6 +2530,59 @@ app.delete('/api/admin/gallery/:id', requireAuth, requireModulePermission('media
   }
   writeAuditLog(req.adminUser!.email, req.adminUser!.role, 'DELETE_GALLERY_PHOTO', 'gallery_photos', id, `Removed gallery photo ${id}`);
   res.json({ gallery: listGalleryPhotos() });
+});
+
+app.post('/api/admin/videos', requireAuth, requireModulePermission('media'), requireGalleryAccess, (req: AuthedRequest, res) => {
+  const b = req.body || {};
+  const titleEn = sanitizeText(b.titleEn, 200);
+  const videoUrl = String(b.videoUrl || '').trim();
+  const recordedDate = sanitizeText(b.recordedDate, 10);
+  const status = b.status === 'Draft' ? 'Draft' : 'Published';
+  const error = !titleEn
+    ? 'An English title is required.'
+    : videoUrl.length > 500 || !parseVideoUrl(videoUrl)
+      ? 'Use a YouTube or Vimeo video link, or an https:// link that ends in .mp4.'
+      : recordedDate && !/^\d{4}-\d{2}-\d{2}$/.test(recordedDate)
+        ? 'The recording date is not valid.'
+        : status === 'Published' && b.consentRecorded !== true
+          ? 'Recorded consent is required before a video can be published.'
+          : null;
+  if (error) {
+    res.status(400).json({ error });
+    return;
+  }
+  const id = sanitizeText(b.id, 60) || generateSafeId('VID');
+  db.prepare(`
+    INSERT INTO gallery_videos VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET title_en = excluded.title_en, title_bn = excluded.title_bn, category = excluded.category,
+      video_url = excluded.video_url, location = excluded.location, recorded_date = excluded.recorded_date,
+      description_en = excluded.description_en, description_bn = excluded.description_bn, status = excluded.status
+  `).run(
+    id,
+    titleEn,
+    sanitizeText(b.titleBn, 200),
+    sanitizeText(b.category, 80),
+    videoUrl,
+    sanitizeText(b.location, 120),
+    recordedDate,
+    sanitizeText(b.descriptionEn, 600),
+    sanitizeText(b.descriptionBn, 600),
+    status,
+    new Date().toISOString(),
+  );
+  const note = status === 'Published' ? 'Published with consent confirmed' : 'Saved as draft';
+  writeAuditLog(req.adminUser!.email, req.adminUser!.role, 'SAVE_GALLERY_VIDEO', 'gallery_videos', id, `${note}: ${titleEn} (${videoUrl})`);
+  res.status(201).json({ videos: listGalleryVideos() });
+});
+
+app.delete('/api/admin/videos/:id', requireAuth, requireModulePermission('media'), requireGalleryAccess, (req: AuthedRequest, res) => {
+  const id = sanitizeText(req.params.id, 60);
+  if (db.prepare('DELETE FROM gallery_videos WHERE id = ?').run(id).changes === 0) {
+    res.status(404).json({ error: 'Video not found.' });
+    return;
+  }
+  writeAuditLog(req.adminUser!.email, req.adminUser!.role, 'DELETE_GALLERY_VIDEO', 'gallery_videos', id, `Removed gallery video ${id}`);
+  res.json({ videos: listGalleryVideos() });
 });
 
 // --- News & Editorial CMS (with Workflow Validation) ---

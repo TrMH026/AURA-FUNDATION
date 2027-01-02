@@ -23,6 +23,7 @@ import {
   getActiveHeroSlides,
   getPartnerInputError,
   isSafeUrl,
+  parseVideoUrl,
   normalizeWhatsappUrl,
   redactPiiForAi,
   resolveDefaultPopupSegment,
@@ -344,6 +345,21 @@ test('buildAnnualReportData aggregates year-specific records cleanly', () => {
   });
   assert.equal(report.year, '2026');
   assert.equal(report.totalDonationsBdt, 0);
+});
+
+test('parseVideoUrl accepts YouTube, Vimeo and https .mp4 links only', () => {
+  const src = (url: string) => parseVideoUrl(url)?.src ?? null;
+  const yt = 'https://www.youtube-nocookie.com/embed/abcdefghi_1';
+  for (const url of ['https://www.youtube.com/watch?v=abcdefghi_1&t=5', 'https://youtu.be/abcdefghi_1?si=x', 'https://m.youtube.com/shorts/abcdefghi_1', 'https://www.youtube.com/embed/abcdefghi_1']) {
+    assert.equal(src(url), yt);
+  }
+  assert.equal(src('https://vimeo.com/123456'), 'https://player.vimeo.com/video/123456?dnt=1');
+  assert.equal(src('https://vimeo.com/123456/ab12'), 'https://player.vimeo.com/video/123456?dnt=1&h=ab12');
+  assert.equal(src('https://player.vimeo.com/video/123456?h=ab12'), 'https://player.vimeo.com/video/123456?dnt=1&h=ab12');
+  assert.deepEqual(parseVideoUrl('https://cdn.example.org/a.MP4'), { kind: 'file', src: 'https://cdn.example.org/a.MP4' });
+  for (const url of ['', 'javascript:alert(1)', 'http://example.org/a.mp4', 'https://youtube.com.evil.org/watch?v=abcdefghi_1', 'https://www.youtube.com/@channel', 'https://vimeo.com/about', 'https://example.org/page']) {
+    assert.equal(src(url), null, url);
+  }
 });
 
 test('isSafeUrl rejects javascript and data schemes while allowing relative and https URLs', () => {

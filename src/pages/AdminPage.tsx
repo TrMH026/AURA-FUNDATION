@@ -23,6 +23,7 @@ import type {
   NewsletterIssue,
   NewsletterSubscriber,
   GalleryPhoto,
+  GalleryVideoItem,
   PartnerItem,
   PersonalFundraiser,
   PolicyItem,
@@ -81,6 +82,7 @@ interface AdminDashboardData {
   news: NewsItem[];
   partners: PartnerItem[];
   gallery: GalleryPhoto[];
+  videos: GalleryVideoItem[];
   legal: LegalProfile;
   funding: FundingOpportunity[];
   submissions: SubmissionItem[];
@@ -1129,6 +1131,7 @@ export function AdminPage() {
             <>
               <MediaLibraryTab
                 uploads={uploads}
+                videos={data.user?.role === 'Volunteer/Contributor' ? undefined : data.videos}
                 onUploadFile={uploadFileToServer}
                 adminFetch={adminFetch}
                 setStatusMsg={setStatusMsg}

@@ -27,6 +27,7 @@ Checked against the code on 2 January 2027. Features that do not work yet are li
 - **Staff AI Helper (`diaries`)**: Suggests drafts and translations. Personal data it recognises is removed before the text is sent to Google Gemini, but this check is automatic and can miss things, so do not paste personal data. Read every draft before publishing.
 - **Media & PDF Library (`media`)**: Images (`PNG`, `JPG`, `JPEG`, `JFIF`, `WEBP`, `GIF`, `BMP`) and PDFs, up to 10 MB each. Anyone who has a file's link can open it, so never upload private documents here.
 - **Photo Gallery (`media`)**: Each photo needs an English caption and confirmed consent.
+- **Video Gallery (`media`)**: Paste a YouTube or Vimeo video link, or an `https://` link ending in `.mp4`; video files cannot be uploaded here. Each published video needs an English title and confirmed consent, also after an edit. `Draft` videos are not public. Nothing loads from the video service until a visitor presses play.
 - **Photo consent**: Before publishing a photo elsewhere, confirm recorded consent or mark it as an illustration.
 
 ## 3. Financial Transparency, Fundraising & Donor Growth
@@ -36,7 +37,7 @@ Checked against the code on 2 January 2027. Features that do not work yet are li
 
 ## 4. Legal Profile, Social Channels & Policies (`governance`)
 - Registration details, Executive Committee profiles with conflict-of-interest status, payment channels, policies and partners.
-- Social links that are saved: Facebook, LinkedIn, Instagram, YouTube and WhatsApp.
+- Social links: Facebook, LinkedIn, Instagram, YouTube, WhatsApp, TikTok and X. Only filled-in links are shown on the site.
 
 ## 5. Submissions & Safeguarding
 - **Submissions Inbox (`submissions`)**: Enquiries from the Get Involved, partner and verification forms. Statuses are `New`, `In Review`, `Responded` and `Archived`. The forms do not accept files: ask applicants to send a CV by email.
@@ -50,8 +51,6 @@ Checked against the code on 2 January 2027. Features that do not work yet are li
 - **Audit Logs (`audit`)**: Show administrator actions, and a chain check that warns if an earlier record was altered.
 
 ## 7. Not Available Yet
-- **Video gallery**: The admin panel shows a Video Gallery Manager, but the server cannot save videos and `/gallery` shows photos only.
-- **TikTok and X links**: The fields are shown, but the server does not save them.
 - **Email**: No email service is connected. Newsletter sign-ups stay `Pending`, and **marking an issue as sent only records it**; nobody receives an email.
 - **Online payments**: No live bKash, Nagad, SSLCommerz or card connection. The donation form runs in sandbox (test) mode.
 - **CV uploads** and a **live security events screen** do not exist.

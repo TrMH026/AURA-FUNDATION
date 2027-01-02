@@ -589,7 +589,6 @@ export interface GalleryVideoItem {
   titleBn: string;
   category: string;
   videoUrl: string;
-  thumbnailUrl: string;
   location: string;
   recordedDate: string;
   descriptionEn: string;
