@@ -80,12 +80,22 @@ export function purgeExpiredData(now = new Date()): number {
   })();
 }
 
+let warnedMissingBackupKey = false;
+
 async function runDueMaintenance(): Promise<void> {
   const latest = listBackups(BACKUP_DIR)[0];
   // With a bucket, its own object versions are the daily history, and local files would not survive anyway.
   if (!cloudEnabled && (!latest || Date.now() - Date.parse(latest.createdAt) >= DAY_MS)) {
-    // Back up first, so a purge can still be undone for a few days.
-    await runBackup().catch((err) => console.error('Backup failed:', err));
+    if (!getBackupKey()) {
+      if (!warnedMissingBackupKey) {
+        warnedMissingBackupKey = true;
+        console.warn('Automatic backups skipped: set FIELD_ENCRYPTION_KEY (16+ characters) on the server to enable encrypted backups.');
+      }
+    } else {
+      warnedMissingBackupKey = false;
+      // Back up first, so a purge can still be undone for a few days.
+      await runBackup().catch((err) => console.error('Backup failed:', err));
+    }
   }
   purgeExpiredData();
   await saveIfChanged();
