@@ -1,11 +1,12 @@
 import React, { useRef, useState } from 'react';
-import { Eye, EyeOff, FileText, Trash2, Upload } from 'lucide-react';
+import { Eye, EyeOff, FileText, Trash2, Upload, Video } from 'lucide-react';
 import { SocialConnectBar } from '../SocialConnectBar';
 import type {
   AdminRole,
   AdminUser,
   DocumentItem,
   FundingOpportunity,
+  GalleryVideoItem,
   LegalProfile,
   NewsItem,
   PartnerItem,
@@ -763,20 +764,32 @@ export function GovernanceTab({
 
         <div className="space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {(['facebook', 'linkedin', 'instagram', 'youtube', 'whatsapp'] as const).map((key) => (
+            {(['facebook', 'linkedin', 'instagram', 'youtube', 'whatsapp', 'tiktok', 'x'] as const).map((key) => (
               <div key={key}>
                 <label className="block text-xs font-semibold capitalize mb-1">
-                  {key === 'whatsapp' ? 'WhatsApp URL or Phone (+8801...)' : `${key} URL`}
+                  {key === 'whatsapp'
+                    ? 'WhatsApp URL or Phone (+8801...)'
+                    : key === 'x'
+                      ? 'X (Twitter) URL'
+                      : `${key} URL`}
                 </label>
                 <input
-                  value={legalDraft.socialLinks[key]}
+                  value={legalDraft.socialLinks[key] || ''}
                   onChange={(e) =>
                     setLegalDraft({
                       ...legalDraft,
                       socialLinks: { ...legalDraft.socialLinks, [key]: e.target.value },
                     })
                   }
-                  placeholder={key === 'whatsapp' ? 'https://wa.me/8801XXXXXXXXX or +8801...' : `https://${key}.com/...`}
+                  placeholder={
+                    key === 'whatsapp'
+                      ? 'https://wa.me/8801XXXXXXXXX or +8801...'
+                      : key === 'tiktok'
+                        ? 'https://www.tiktok.com/@...'
+                        : key === 'x'
+                          ? 'https://x.com/...'
+                          : `https://${key}.com/...`
+                  }
                   className="w-full px-3 py-2 text-sm border border-[#DCE8E2] rounded-md"
                 />
               </div>
@@ -1534,16 +1547,30 @@ export function FundingTab({
  * ========================================================================== */
 export function MediaLibraryTab({
   uploads,
+  videos = [],
   onUploadFile,
   adminFetch,
   setStatusMsg,
   setErrMsg,
-}: SharedContentProps) {
+}: SharedContentProps & { videos?: GalleryVideoItem[] }) {
   const imgInputRef = useRef<HTMLInputElement>(null);
   const pdfInputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
+
+  const [videoForm, setVideoForm] = useState({
+    id: '',
+    titleEn: '',
+    titleBn: '',
+    category: 'Field Activity',
+    videoUrl: '',
+    location: 'Bangladesh',
+    recordedDate: new Date().toISOString().slice(0, 10),
+    descriptionEn: '',
+    descriptionBn: '',
+    status: 'Published' as WorkflowStatus,
+  });
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>, kind: 'image' | 'pdf') => {
     const file = e.target.files?.[0];
@@ -1563,156 +1590,325 @@ export function MediaLibraryTab({
   };
 
   return (
-    <div className="bg-white border border-[#DCE8E2] rounded-lg p-6 space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h2 className="font-serif text-2xl text-[#153B3A]">Photo &amp; PDF Upload Library</h2>
-          <p className="text-xs text-[#536765] mt-1">
-            Upload photos (PNG, JPG, JPEG, JFIF, WEBP, GIF, BMP) and official PDFs (up to 10 MB each) to use across Hero Slides, Projects, News, Startup Popup, and Documents.
-          </p>
+    <div className="space-y-6">
+      <div className="bg-white border border-[#DCE8E2] rounded-lg p-6 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="font-serif text-2xl text-[#153B3A]">Photo &amp; PDF Upload Library</h2>
+            <p className="text-xs text-[#536765] mt-1">
+              Upload photos (PNG, JPG, JPEG, JFIF, WEBP, GIF, BMP) and official PDFs (up to 10 MB each) to use across Hero Slides, Projects, News, Startup Popup, and Documents.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <input
+              ref={imgInputRef}
+              type="file"
+              accept=".png,.jpg,.jpeg,.jfif,.webp,.gif,.bmp,image/png,image/jpeg,image/webp,image/gif,image/bmp"
+              onChange={(e) => handleUpload(e, 'image')}
+              className="hidden"
+            />
+            <input
+              ref={pdfInputRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              onChange={(e) => handleUpload(e, 'pdf')}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => imgInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#007F78] hover:bg-[#006660] rounded-md cursor-pointer disabled:opacity-60"
+            >
+              <Upload className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>{busy ? 'Uploading...' : 'Upload Photo'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => pdfInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#153B3A] bg-[#F4F9F6] hover:bg-[#E7F2EC] border border-[#DCE8E2] rounded-md cursor-pointer disabled:opacity-60"
+            >
+              <FileText className="w-3.5 h-3.5 text-[#007F78]" aria-hidden="true" />
+              <span>Upload PDF</span>
+            </button>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <input
-            ref={imgInputRef}
-            type="file"
-            accept=".png,.jpg,.jpeg,.jfif,.webp,.gif,.bmp,image/png,image/jpeg,image/webp,image/gif,image/bmp"
-            onChange={(e) => handleUpload(e, 'image')}
-            className="hidden"
-          />
-          <input
-            ref={pdfInputRef}
-            type="file"
-            accept=".pdf,application/pdf"
-            onChange={(e) => handleUpload(e, 'pdf')}
-            className="hidden"
-          />
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => imgInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-[#007F78] hover:bg-[#006660] rounded-md cursor-pointer disabled:opacity-60"
-          >
-            <Upload className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{busy ? 'Uploading...' : 'Upload Photo'}</span>
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => pdfInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-[#153B3A] bg-[#F4F9F6] hover:bg-[#E7F2EC] border border-[#DCE8E2] rounded-md cursor-pointer disabled:opacity-60"
-          >
-            <FileText className="w-3.5 h-3.5 text-[#007F78]" aria-hidden="true" />
-            <span>Upload PDF</span>
-          </button>
-        </div>
-      </div>
 
-      {uploads.length === 0 ? (
-        <p className="text-sm text-[#536765]">No photos or PDFs uploaded yet. Use the buttons above to upload files.</p>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {uploads.map((item) => (
-            <div key={item.id} className="border border-[#DCE8E2] rounded-md p-3.5 space-y-2.5">
-              <div className="flex items-center gap-3">
-                {item.fileType === 'image' ? (
-                  <img
-                    src={item.url}
-                    alt={item.originalName}
-                    className="w-16 h-16 object-cover rounded border border-[#DCE8E2] bg-[#F4F9F6] shrink-0"
-                  />
-                ) : (
-                  <div className="w-16 h-16 rounded border border-[#DCE8E2] bg-[#F4F9F6] flex items-center justify-center shrink-0">
-                    <FileText className="w-6 h-6 text-[#007F78]" aria-hidden="true" />
+        {uploads.length === 0 ? (
+          <p className="text-sm text-[#536765]">No photos or PDFs uploaded yet. Use the buttons above to upload files.</p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {uploads.map((item) => (
+              <div key={item.id} className="border border-[#DCE8E2] rounded-md p-3.5 space-y-2.5">
+                <div className="flex items-center gap-3">
+                  {item.fileType === 'image' ? (
+                    <img
+                      src={item.url}
+                      alt={item.originalName}
+                      className="w-16 h-16 object-cover rounded border border-[#DCE8E2] bg-[#F4F9F6] shrink-0"
+                    />
+                  ) : (
+                    <div className="w-16 h-16 rounded border border-[#DCE8E2] bg-[#F4F9F6] flex items-center justify-center shrink-0">
+                      <FileText className="w-6 h-6 text-[#007F78]" aria-hidden="true" />
+                    </div>
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="text-sm font-semibold text-[#153B3A] truncate">{item.originalName}</div>
+                    <div className="text-xs text-[#536765]">
+                      {item.fileType.toUpperCase()} · {Math.max(1, Math.round(item.sizeBytes / 1024))} KB
+                    </div>
+                    <div className="flex items-center gap-3 text-xs">
+                      <a
+                        href={item.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#007F78] hover:underline font-mono truncate"
+                      >
+                        {item.url}
+                      </a>
+                    </div>
                   </div>
-                )}
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="text-sm font-semibold text-[#153B3A] truncate">{item.originalName}</div>
-                  <div className="text-xs text-[#536765]">
-                    {item.fileType.toUpperCase()} · {Math.max(1, Math.round(item.sizeBytes / 1024))} KB
-                  </div>
-                  <div className="flex items-center gap-3 text-xs">
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[#007F78] hover:underline font-mono truncate"
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (renamingId === item.id) {
+                          setRenamingId(null);
+                        } else {
+                          setRenamingId(item.id);
+                          setRenameDraft(item.originalName);
+                        }
+                      }}
+                      className="px-2 py-1 text-xs font-semibold text-[#007F78] hover:bg-[#F4F9F6] rounded cursor-pointer"
                     >
-                      {item.url}
-                    </a>
+                      Rename
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${item.originalName}`}
+                      onClick={async () => {
+                        try {
+                          await adminFetch(`/api/admin/uploads/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+                          setStatusMsg(`Deleted file ${item.originalName}.`);
+                        } catch (err) {
+                          setErrMsg(err instanceof Error ? err.message : 'Delete failed.');
+                        }
+                      }}
+                      className="p-2 text-red-700 hover:bg-red-50 rounded cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" aria-hidden="true" />
+                    </button>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
+                {renamingId === item.id && (
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#DCE8E2]">
+                    <input
+                      aria-label={`New label for ${item.originalName}`}
+                      value={renameDraft}
+                      onChange={(e) => setRenameDraft(e.target.value)}
+                      placeholder="File label"
+                      className="flex-1 min-w-[160px] px-2.5 py-1.5 text-xs border border-[#DCE8E2] rounded"
+                    />
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await adminFetch(`/api/admin/uploads/${encodeURIComponent(item.id)}`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({ originalName: renameDraft }),
+                          });
+                          setStatusMsg(`Renamed file to "${renameDraft}".`);
+                          setRenamingId(null);
+                        } catch (err) {
+                          setErrMsg(err instanceof Error ? err.message : 'Rename failed.');
+                        }
+                      }}
+                      className="px-3 py-1.5 text-xs font-semibold text-white bg-[#007F78] rounded cursor-pointer"
+                    >
+                      Save Name
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setRenamingId(null)}
+                      className="text-xs text-[#536765] hover:underline cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Video Gallery CRUD Manager */}
+      <div className="bg-white border border-[#DCE8E2] rounded-lg p-6 space-y-5">
+        <div className="flex items-center gap-2">
+          <Video className="w-5 h-5 text-[#007F78]" aria-hidden="true" />
+          <div>
+            <h3 className="font-serif text-xl text-[#153B3A]">Video Gallery Manager ({videos.length})</h3>
+            <p className="text-xs text-[#536765]">
+              Publish verified YouTube, Vimeo, or direct MP4 field documentation clips onto the public /gallery page.
+            </p>
+          </div>
+        </div>
+
+        {videos.length > 0 && (
+          <div className="divide-y divide-[#DCE8E2] border border-[#DCE8E2] rounded-md text-xs sm:text-sm">
+            {videos.map((v) => (
+              <div key={v.id} className="p-3.5 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="font-semibold text-[#153B3A]">{v.titleEn}</div>
+                  <div className="text-xs text-[#536765]">
+                    {v.category} · {v.location} · {v.recordedDate} · {v.status}
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 text-xs font-semibold">
                   <button
                     type="button"
-                    onClick={() => {
-                      if (renamingId === item.id) {
-                        setRenamingId(null);
-                      } else {
-                        setRenamingId(item.id);
-                        setRenameDraft(item.originalName);
-                      }
-                    }}
-                    className="px-2 py-1 text-xs font-semibold text-[#007F78] hover:bg-[#F4F9F6] rounded cursor-pointer"
+                    onClick={() =>
+                      setVideoForm({
+                        id: v.id,
+                        titleEn: v.titleEn,
+                        titleBn: v.titleBn,
+                        category: v.category,
+                        videoUrl: v.videoUrl,
+                        location: v.location,
+                        recordedDate: v.recordedDate,
+                        descriptionEn: v.descriptionEn,
+                        descriptionBn: v.descriptionBn,
+                        status: v.status,
+                      })
+                    }
+                    className="text-[#007F78] hover:underline cursor-pointer"
                   >
-                    Rename
+                    Edit
                   </button>
                   <button
                     type="button"
-                    aria-label={`Delete ${item.originalName}`}
                     onClick={async () => {
                       try {
-                        await adminFetch(`/api/admin/uploads/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
-                        setStatusMsg(`Deleted file ${item.originalName}.`);
+                        await adminFetch(`/api/admin/videos/${encodeURIComponent(v.id)}`, { method: 'DELETE' });
+                        setStatusMsg(`Deleted video "${v.titleEn}".`);
                       } catch (err) {
                         setErrMsg(err instanceof Error ? err.message : 'Delete failed.');
                       }
                     }}
-                    className="p-2 text-red-700 hover:bg-red-50 rounded cursor-pointer"
+                    className="text-red-700 hover:underline cursor-pointer"
                   >
-                    <Trash2 className="w-4 h-4" aria-hidden="true" />
+                    Delete
                   </button>
                 </div>
               </div>
-              {renamingId === item.id && (
-                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#DCE8E2]">
-                  <input
-                    aria-label={`New label for ${item.originalName}`}
-                    value={renameDraft}
-                    onChange={(e) => setRenameDraft(e.target.value)}
-                    placeholder="File label"
-                    className="flex-1 min-w-[160px] px-2.5 py-1.5 text-xs border border-[#DCE8E2] rounded"
-                  />
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        await adminFetch(`/api/admin/uploads/${encodeURIComponent(item.id)}`, {
-                          method: 'PATCH',
-                          body: JSON.stringify({ originalName: renameDraft }),
-                        });
-                        setStatusMsg(`Renamed file to "${renameDraft}".`);
-                        setRenamingId(null);
-                      } catch (err) {
-                        setErrMsg(err instanceof Error ? err.message : 'Rename failed.');
-                      }
-                    }}
-                    className="px-3 py-1.5 text-xs font-semibold text-white bg-[#007F78] rounded cursor-pointer"
-                  >
-                    Save Name
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRenamingId(null)}
-                    className="text-xs text-[#536765] hover:underline cursor-pointer"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        )}
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            try {
+              await adminFetch('/api/admin/videos', {
+                method: 'POST',
+                body: JSON.stringify(videoForm),
+              });
+              setStatusMsg('Video entry saved to Public Gallery.');
+              setVideoForm({
+                id: '',
+                titleEn: '',
+                titleBn: '',
+                category: 'Field Activity',
+                videoUrl: '',
+                location: 'Bangladesh',
+                recordedDate: new Date().toISOString().slice(0, 10),
+                descriptionEn: '',
+                descriptionBn: '',
+                status: 'Published',
+              });
+            } catch (err) {
+              setErrMsg(err instanceof Error ? err.message : 'Could not save video.');
+            }
+          }}
+          className="border border-[#DCE8E2] rounded-md p-4 bg-[#F4F9F6]/60 space-y-3"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#153B3A]">
+              {videoForm.id ? 'Edit Video Entry' : 'Add YouTube / Vimeo / MP4 Video'}
+            </span>
+            {videoForm.id && (
+              <button
+                type="button"
+                onClick={() =>
+                  setVideoForm({
+                    id: '',
+                    titleEn: '',
+                    titleBn: '',
+                    category: 'Field Activity',
+                    videoUrl: '',
+                    location: 'Bangladesh',
+                    recordedDate: new Date().toISOString().slice(0, 10),
+                    descriptionEn: '',
+                    descriptionBn: '',
+                    status: 'Published',
+                  })
+                }
+                className="text-xs text-[#536765] hover:underline cursor-pointer"
+              >
+                Cancel Edit
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <input
+              required
+              placeholder="Video Title (English) *"
+              value={videoForm.titleEn}
+              onChange={(e) => setVideoForm({ ...videoForm, titleEn: e.target.value })}
+              className="px-3 py-2 bg-white border border-[#DCE8E2] rounded"
+            />
+            <input
+              placeholder="Video Title (Bangla)"
+              value={videoForm.titleBn}
+              onChange={(e) => setVideoForm({ ...videoForm, titleBn: e.target.value })}
+              className="px-3 py-2 bg-white border border-[#DCE8E2] rounded"
+            />
+            <input
+              required
+              placeholder="YouTube, Vimeo, or MP4 URL *"
+              value={videoForm.videoUrl}
+              onChange={(e) => setVideoForm({ ...videoForm, videoUrl: e.target.value })}
+              className="px-3 py-2 bg-white border border-[#DCE8E2] rounded sm:col-span-2"
+            />
+            <input
+              placeholder="Category (e.g. Field Activity)"
+              value={videoForm.category}
+              onChange={(e) => setVideoForm({ ...videoForm, category: e.target.value })}
+              className="px-3 py-2 bg-white border border-[#DCE8E2] rounded"
+            />
+            <input
+              placeholder="Location (e.g. Satkhira, Bangladesh)"
+              value={videoForm.location}
+              onChange={(e) => setVideoForm({ ...videoForm, location: e.target.value })}
+              className="px-3 py-2 bg-white border border-[#DCE8E2] rounded"
+            />
+          </div>
+          <textarea
+            rows={2}
+            placeholder="Brief description (English)"
+            value={videoForm.descriptionEn}
+            onChange={(e) => setVideoForm({ ...videoForm, descriptionEn: e.target.value })}
+            className="w-full px-3 py-2 text-xs bg-white border border-[#DCE8E2] rounded"
+          />
+          <button
+            type="submit"
+            className="px-4 py-2 text-xs font-semibold text-white bg-[#007F78] hover:bg-[#006660] rounded cursor-pointer"
+          >
+            Save Video to Gallery
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

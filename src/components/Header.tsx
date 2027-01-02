@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Globe, HelpCircle, Menu, X } from 'lucide-react';
+import { ChevronDown, Globe, HelpCircle, Menu, Search, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { UI_COPY } from '../i18n/translations';
 import { AuraLogo } from './AuraLogo';
 import { SocialConnectBar } from './SocialConnectBar';
+import { SearchModal } from './SearchModal';
 
 interface NavSubItem {
   labelEn: string;
@@ -41,6 +42,7 @@ const NAV_GROUPS: NavGroup[] = [
     href: '/projects',
     items: [
       { labelEn: 'All 8 Program Pillars (Our Work)', labelBn: '৮টি কর্মসূচি ক্ষেত্র', href: '/our-work' },
+      { labelEn: 'Women’s Empowerment Focus', labelBn: 'নারীর ক্ষমতায়ন ও অন্তর্ভুক্তি', href: '/our-work/sustainable-livelihoods' },
       { labelEn: 'Active Projects & District Passports', labelBn: 'চলমান প্রকল্প ও জেলা পাসপোর্ট', href: '/projects' },
       { labelEn: 'Know Your Rights & Legal Aid Hub', labelBn: 'অধিকার ও আইনি সহায়তা কেন্দ্র', href: '/rights' },
       { labelEn: 'Priority Campaigns', labelBn: 'অগ্রাধিকার ক্যাম্পেইন', href: '/projects#campaigns' },
@@ -57,6 +59,7 @@ const NAV_GROUPS: NavGroup[] = [
       { labelEn: 'Public Impact & M&E Dashboard', labelBn: 'পাবলিক প্রভাব ড্যাশবোর্ড', href: '/impact#dashboard' },
       { labelEn: 'Annual Report (Interactive & PDF)', labelBn: 'বার্ষিক প্রতিবেদন ও পিডিএফ', href: '/annual-report' },
       { labelEn: 'Reports & Document Library', labelBn: 'প্রতিবেদন ও নথিপত্র লাইব্রেরি', href: '/impact#library' },
+      { labelEn: 'Photo & Video Gallery', labelBn: 'ছবি ও ভিডিও গ্যালারি', href: '/gallery' },
       { labelEn: 'Field Diaries (Officer Logs)', labelBn: 'মাঠপর্যায়ের ডায়েরি', href: '/field-diaries' },
       { labelEn: 'News & Field Stories', labelBn: 'সংবাদ ও গল্প', href: '/news' },
       { labelEn: 'Photo Gallery', labelBn: 'ছবির গ্যালারি', href: '/gallery' },
@@ -158,8 +161,8 @@ export function Header() {
           {NAV_GROUPS.map((group) => {
             const isActive =
               (group.id === 'about' && (path === '/about' || path === '/governance' || path === '/verify')) ||
-              (group.id === 'work' && (path.startsWith('/projects') || path === '/our-work' || path === '/rights' || path.startsWith('/fundraisers'))) ||
-              (group.id === 'impact' && (path === '/impact' || path.startsWith('/news') || path === '/annual-report' || path === '/field-diaries')) ||
+              (group.id === 'work' && (path.startsWith('/projects') || path.startsWith('/our-work') || path === '/rights' || path.startsWith('/fundraisers'))) ||
+              (group.id === 'impact' && (path === '/impact' || path.startsWith('/news') || path === '/annual-report' || path === '/field-diaries' || path === '/gallery')) ||
               (group.id === 'transparency' && (path.startsWith('/transparency') || path === '/verify' || path === '/community-voice' || path === '/governance' || path === '/privacy')) ||
               (group.id === 'involved' && (path === '/get-involved' || path === '/contact' || path === '/zakat' || path === '/my-gift' || path === '/partners'));
 
@@ -311,71 +314,95 @@ export function Header() {
 export function InstitutionalUtilityStrip() {
   const { lang, setLang, navigate, setQaOpen } = useApp();
   const copy = UI_COPY[lang];
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    const onShortcut = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onShortcut);
+    return () => window.removeEventListener('keydown', onShortcut);
+  }, []);
 
   return (
-    <div className="bg-[#F4F9F6] border-b border-[#DCE8E2] no-print">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-[#536765]">
-        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className="hidden md:inline font-medium text-[#153B3A]">{copy.brandOfficial}</span>
-          <span aria-hidden="true" className="hidden md:inline">·</span>
-          <span className="hidden sm:inline">{lang === 'bn' ? 'বাংলাদেশ' : 'Bangladesh'}</span>
-          <span aria-hidden="true" className="hidden sm:inline">·</span>
-          <button
-            type="button"
-            onClick={() => navigate('/verify')}
-            className="text-[#007F78] hover:underline font-medium cursor-pointer whitespace-nowrap"
-          >
-            {copy.nav.verify}
-          </button>
-          <span aria-hidden="true">·</span>
-          <button
-            type="button"
-            onClick={() => navigate('/transparency/report-concern')}
-            className="hover:text-[#007F78] hover:underline cursor-pointer whitespace-nowrap"
-          >
-            {copy.nav.reportConcern}
-          </button>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto">
-          <SocialConnectBar variant="compact" includeEmail />
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <span aria-hidden="true" className="hidden sm:inline text-[#DCE8E2]">|</span>
+    <>
+      <div className="bg-[#F4F9F6] border-b border-[#DCE8E2] no-print">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-[#536765]">
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="hidden md:inline font-medium text-[#153B3A]">{copy.brandOfficial}</span>
+            <span aria-hidden="true" className="hidden md:inline">·</span>
+            <span className="hidden sm:inline">{lang === 'bn' ? 'বাংলাদেশ' : 'Bangladesh'}</span>
+            <span aria-hidden="true" className="hidden sm:inline">·</span>
             <button
               type="button"
-              onClick={() => setQaOpen(true)}
-              className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border border-[#DCE8E2] bg-white hover:border-[#007F78] text-[#007F78] font-medium cursor-pointer whitespace-nowrap"
+              onClick={() => navigate('/verify')}
+              className="text-[#007F78] hover:underline font-medium cursor-pointer whitespace-nowrap"
             >
-            <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{lang === 'bn' ? 'জিজ্ঞাসা করুন' : 'Ask AURA'}</span>
-          </button>
-          <div className="inline-flex items-center gap-1.5" role="group" aria-label="Language switcher">
-            <Globe className="w-3.5 h-3.5 text-[#007F78]" aria-hidden="true" />
-            <button
-              type="button"
-              onClick={() => setLang('en')}
-              aria-pressed={lang === 'en'}
-              className={`px-1.5 py-0.5 rounded cursor-pointer whitespace-nowrap ${
-                lang === 'en' ? 'font-semibold text-[#153B3A] underline underline-offset-4 decoration-[#42B86B]' : 'text-[#536765] hover:text-[#153B3A]'
-              }`}
-            >
-              EN
+              {copy.nav.verify}
             </button>
-            <span aria-hidden="true">/</span>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => navigate('/transparency/report-concern')}
+              className="hover:text-[#007F78] hover:underline cursor-pointer whitespace-nowrap"
+            >
+              {copy.nav.reportConcern}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between sm:justify-end gap-2 sm:gap-3 w-full sm:w-auto">
+            <SocialConnectBar variant="compact" includeEmail />
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              <span aria-hidden="true" className="hidden sm:inline text-[#DCE8E2]">|</span>
               <button
                 type="button"
-                onClick={() => setLang('bn')}
-                aria-pressed={lang === 'bn'}
-                className={`px-1.5 py-0.5 rounded cursor-pointer whitespace-nowrap ${
-                  lang === 'bn' ? 'font-semibold text-[#153B3A] underline underline-offset-4 decoration-[#42B86B]' : 'text-[#536765] hover:text-[#153B3A]'
-                }`}
+                onClick={() => setSearchOpen(true)}
+                aria-label={lang === 'bn' ? 'ওয়েবসাইট অনুসন্ধান করুন' : 'Search website'}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border border-[#DCE8E2] bg-white hover:border-[#007F78] text-[#153B3A] font-medium cursor-pointer whitespace-nowrap"
               >
-                বাংলা
+                <Search className="w-3.5 h-3.5 text-[#007F78]" aria-hidden="true" />
+                <span>{lang === 'bn' ? 'খুঁজুন' : 'Search'}</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setQaOpen(true)}
+                className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded border border-[#DCE8E2] bg-white hover:border-[#007F78] text-[#007F78] font-medium cursor-pointer whitespace-nowrap"
+              >
+                <HelpCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{lang === 'bn' ? 'জিজ্ঞাসা করুন' : 'Ask AURA'}</span>
+              </button>
+              <div className="inline-flex items-center gap-1.5" role="group" aria-label="Language switcher">
+                <Globe className="w-3.5 h-3.5 text-[#007F78]" aria-hidden="true" />
+                <button
+                  type="button"
+                  onClick={() => setLang('en')}
+                  aria-pressed={lang === 'en'}
+                  className={`px-1.5 py-0.5 rounded cursor-pointer whitespace-nowrap ${
+                    lang === 'en' ? 'font-semibold text-[#153B3A] underline underline-offset-4 decoration-[#42B86B]' : 'text-[#536765] hover:text-[#153B3A]'
+                  }`}
+                >
+                  EN
+                </button>
+                <span aria-hidden="true">/</span>
+                <button
+                  type="button"
+                  onClick={() => setLang('bn')}
+                  aria-pressed={lang === 'bn'}
+                  className={`px-1.5 py-0.5 rounded cursor-pointer whitespace-nowrap ${
+                    lang === 'bn' ? 'font-semibold text-[#153B3A] underline underline-offset-4 decoration-[#42B86B]' : 'text-[#536765] hover:text-[#153B3A]'
+                  }`}
+                >
+                  বাংলা
+                </button>
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
+      <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
+    </>
   );
 }

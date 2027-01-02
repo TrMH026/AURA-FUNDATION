@@ -7,6 +7,7 @@ import type {
   ExchangeRatesConfig,
   FieldDiaryEntry,
   FinancialBreakdown,
+  GalleryVideoItem,
   HeroSlide,
   ImpactIndicator,
   Language,
@@ -48,6 +49,7 @@ export interface BootstrapData {
   fundraisers: PersonalFundraiser[];
   volunteerLogs: VolunteerHourEntry[];
   fieldDiaries: FieldDiaryEntry[];
+  videos?: GalleryVideoItem[];
   communityVerifications?: CommunityVerification[];
   verifiedSummary: {
     activeOrFundraisingProjects: number;

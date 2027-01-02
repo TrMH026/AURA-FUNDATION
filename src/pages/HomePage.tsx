@@ -17,6 +17,7 @@ import { NakshiKanthaDivider } from '../components/NakshiKanthaDivider';
 import { ScrollRevealNumber, ScrollRevealProgress } from '../components/ScrollReveal';
 import { EditorialPhotoFigure } from '../components/EditorialPhotoFigure';
 import { NewsletterSignupBox } from '../components/NewsletterSignupBox';
+import { SocialConnectBar } from '../components/SocialConnectBar';
 
 export function HomePage() {
   const { bootstrap, lang, navigate } = useApp();
@@ -902,6 +903,45 @@ export function HomePage() {
           )}
 
           <NewsletterSignupBox />
+        </div>
+      </section>
+
+      {/* SECTION 9.5: CONNECT & FOLLOW AURA FOUNDATION */}
+      <section className="bg-white border-b border-[#DCE8E2]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-6 space-y-2">
+            <p className="text-xs font-semibold tracking-wider text-[#007F78] uppercase">
+              {lang === 'bn' ? 'প্রাতিষ্ঠানিক যোগাযোগ মাধ্যম' : 'Official Communication Channels'}
+            </p>
+            <h2 className="editorial-headline text-2xl sm:text-3xl font-bold text-[#153B3A]">
+              {lang === 'bn' ? 'অরা ফাউন্ডেশনের সাথে যুক্ত থাকুন' : 'Connect & Follow AURA Foundation'}
+            </h2>
+            <p className="text-sm text-[#536765] leading-relaxed">
+              {lang === 'bn'
+                ? 'মাঠপর্যায়ের কার্যক্রম, প্রতিবেদন, জরুরি আপডেট এবং সরাসরি যোগাযোগের জন্য আমাদের অফিসিয়াল ইমেইল, হোয়াটসঅ্যাপ ও সামাজিক যোগাযোগ মাধ্যম ব্যবহার করুন।'
+                : 'Reach our coordination desk directly via email or WhatsApp, or follow verified field updates across AURA Foundation’s official social channels.'}
+            </p>
+          </div>
+          <div className="lg:col-span-6 bg-[#F4F9F6] border border-[#DCE8E2] rounded-xl p-5 sm:p-6 space-y-4">
+            <SocialConnectBar variant="standard" includeEmail showLabel />
+            <div className="pt-3 border-t border-[#DCE8E2] grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[#536765]">
+              <div>
+                <div className="font-semibold text-[#153B3A]">
+                  {lang === 'bn' ? 'প্রাতিষ্ঠানিক ইমেইল ও ফোন' : 'Verification Desk'}
+                </div>
+                <div className="font-mono text-[#007F78] mt-0.5 break-all">
+                  {legal?.verificationEmail || 'verification@aurafoundation.org.bd'}
+                </div>
+                {legal?.generalPhone && <div className="mt-0.5">{legal.generalPhone}</div>}
+              </div>
+              <div>
+                <div className="font-semibold text-[#153B3A]">
+                  {lang === 'bn' ? 'নিবন্ধিত কার্যালয়' : 'Registered Office'}
+                </div>
+                <div className="mt-0.5">{legal?.registeredOffice || 'Dhaka, Bangladesh'}</div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
