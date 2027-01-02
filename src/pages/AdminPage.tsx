@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Eye, EyeOff, Lock, LogOut, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { botCheckFetch } from '../botCheck';
 import { canAccessAdminModule, formatCurrencyBdt, type AdminModule } from '../shared/auraLogic';
 import type {
   AdminUser,
@@ -315,7 +316,7 @@ export function AdminPage() {
     setAuthBusy(true);
     setAuthError(null);
     try {
-      const res = await fetch('/api/auth/claim-admin', {
+      const res = await botCheckFetch('/api/auth/claim-admin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, fullName, password, setupCode }),
@@ -338,7 +339,7 @@ export function AdminPage() {
     setAuthBusy(true);
     setAuthError(null);
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await botCheckFetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, password }),
@@ -411,7 +412,7 @@ export function AdminPage() {
                 </h1>
                 <p className="text-xs sm:text-sm text-[#536765] leading-relaxed">
                   {!authStatus.adminConfigured && !preferSignIn
-                    ? 'No administrator password has been configured yet. Create your initial Super Administrator password below (at least 8 characters with letters and a number).'
+                    ? 'No administrator password has been configured yet. Create your initial Super Administrator password below (at least 12 characters with letters and a number).'
                     : 'Sign in with your AURA Foundation administrator email and password. You can update your password inside the panel anytime.'}
                 </p>
               </div>
@@ -492,14 +493,14 @@ export function AdminPage() {
                   </div>
                   <div>
                     <label htmlFor="claim-pw" className="block text-xs font-semibold text-[#153B3A] mb-1">
-                      Password (8+ chars, letters + number) *
+                      Password (12+ chars, letters + number) *
                     </label>
                     <div className="relative">
                       <input
                         id="claim-pw"
                         type={showPassword ? 'text' : 'password'}
                         required
-                        minLength={8}
+                        minLength={12}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         className="w-full px-3 py-2 pr-10 text-sm border border-[#DCE8E2] rounded-md"
@@ -522,7 +523,7 @@ export function AdminPage() {
                       id="claim-pw-confirm"
                       type={showPassword ? 'text' : 'password'}
                       required
-                      minLength={8}
+                      minLength={12}
                       value={confirmPassword}
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       className="w-full px-3 py-2 text-sm border border-[#DCE8E2] rounded-md"
@@ -792,8 +793,8 @@ export function AdminPage() {
                   <input
                     type={showChangePw ? 'text' : 'password'}
                     required
-                    minLength={8}
-                    placeholder="New Password (8+ chars, letter+digit)"
+                    minLength={12}
+                    placeholder="New Password (12+ chars, letter+digit)"
                     value={pwForm.newPassword}
                     onChange={(e) => setPwForm({ ...pwForm, newPassword: e.target.value })}
                     className="px-3 py-2 text-sm border border-[#DCE8E2] rounded-md"
@@ -801,7 +802,7 @@ export function AdminPage() {
                   <input
                     type={showChangePw ? 'text' : 'password'}
                     required
-                    minLength={8}
+                    minLength={12}
                     placeholder="Confirm New Password"
                     value={pwForm.confirmNewPassword}
                     onChange={(e) => setPwForm({ ...pwForm, confirmNewPassword: e.target.value })}

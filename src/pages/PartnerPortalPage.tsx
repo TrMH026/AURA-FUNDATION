@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Briefcase, CheckCircle2, Download, FileText, Image as ImageIcon } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { botCheckFetch } from '../botCheck';
 import { PartnerCard } from '../components/PartnerCard';
 import { isSafeUrl } from '../shared/auraLogic';
 import { NakshiKanthaDivider } from '../components/NakshiKanthaDivider';
@@ -35,7 +36,7 @@ export function PartnerPortalPage() {
     setError(null);
     setTrackingCode(null);
     try {
-      const res = await fetch('/api/submissions', {
+      const res = await botCheckFetch('/api/submissions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

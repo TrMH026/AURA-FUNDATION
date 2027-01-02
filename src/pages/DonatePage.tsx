@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Award, CheckCircle2, Globe2, HeartHandshake, Printer, Search, ShieldCheck, Sparkles } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { botCheckFetch } from '../botCheck';
 import type { CurrencyCode, HonoureeOccasion } from '../shared/types';
 import {
   computeMatchingPledgeProgress,
@@ -151,7 +152,7 @@ export function DonatePage() {
     const idempotencyKey = `web-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
     try {
-      const res = await fetch('/api/donations/process', {
+      const res = await botCheckFetch('/api/donations/process', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Clock, Printer } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { botCheckFetch } from '../botCheck';
 import { NakshiKanthaDivider } from '../components/NakshiKanthaDivider';
 import { NewsletterSignupBox } from '../components/NewsletterSignupBox';
 import { ScrollRevealNumber } from '../components/ScrollReveal';
@@ -10,7 +11,7 @@ const FORM_CHANNELS = [
   { id: 'volunteer', label: 'Volunteer Registration', purpose: 'Join community field volunteering across Bangladesh.' },
   { id: 'professional-volunteer', label: 'Professional Volunteering', purpose: 'Contribute legal, medical, M&E, finance, or technical expertise.' },
   { id: 'membership', label: 'Foundation Membership', purpose: 'Inquire about AURA Foundation general or life membership eligibility under the MOA.' },
-  { id: 'careers', label: 'Careers & Fellowships', purpose: 'Apply for field officer, finance, M&E, or programme coordination roles with an optional PDF CV.' },
+  { id: 'careers', label: 'Careers & Fellowships', purpose: 'Apply for field officer, finance, M&E, or programme coordination roles.' },
   { id: 'internship', label: 'Student Internship', purpose: 'Apply for structured development research or field internships.' },
   { id: 'community', label: 'Community Participation', purpose: 'Propose local needs assessments or community collaboration.' },
   { id: 'partnership', label: 'Partnership Inquiry', purpose: 'Explore joint program implementation with local or international NGOs.' },
@@ -39,8 +40,6 @@ export function GetInvolvedPage({ defaultChannel = 'volunteer' }: { defaultChann
   });
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<{ trackingCode?: string; error?: string }>({});
-  const [cvAttachment, setCvAttachment] = useState<{ name: string; base64: string; sizeKb: number } | null>(null);
-  const [cvError, setCvError] = useState<string | null>(null);
 
   // Volunteer Hours Log submission state
   const [hourForm, setHourForm] = useState({
@@ -61,62 +60,26 @@ export function GetInvolvedPage({ defaultChannel = 'volunteer' }: { defaultChann
   useEffect(() => {
     setChannel(defaultChannel);
     setResult({});
-    setCvAttachment(null);
-    setCvError(null);
   }, [defaultChannel]);
 
   const activeChannelMeta = FORM_CHANNELS.find((c) => c.id === channel) || FORM_CHANNELS[0];
-
-  const handleCvFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    setCvError(null);
-    if (!file) {
-      setCvAttachment(null);
-      return;
-    }
-    if (!file.name.toLowerCase().endsWith('.pdf')) {
-      setCvError('Only PDF documents (.pdf) are accepted for CV / supporting attachments.');
-      setCvAttachment(null);
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setCvError('PDF attachment must be 5 MB or smaller.');
-      setCvAttachment(null);
-      return;
-    }
-    const reader = new FileReader();
-    reader.onload = () => {
-      setCvAttachment({
-        name: file.name,
-        base64: String(reader.result || ''),
-        sizeKb: Math.max(1, Math.round(file.size / 1024)),
-      });
-    };
-    reader.onerror = () => setCvError('Could not read the selected PDF file.');
-    reader.readAsDataURL(file);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     setResult({});
     try {
-      const res = await fetch('/api/submissions', {
+      const res = await botCheckFetch('/api/submissions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           formType: channel,
           ...form,
-          attachmentBase64: cvAttachment?.base64 || undefined,
-          attachmentName: cvAttachment?.name || undefined,
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'Could not submit inquiry.');
       setResult({ trackingCode: json.trackingCode });
-      setCvAttachment(null);
-      setCvError(null);
       setForm({
         fullName: '',
         email: '',
@@ -139,7 +102,7 @@ export function GetInvolvedPage({ defaultChannel = 'volunteer' }: { defaultChann
     setHourSubmitting(true);
     setHourResult({});
     try {
-      const res = await fetch('/api/volunteer-hours', {
+      const res = await botCheckFetch('/api/volunteer-hours', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -640,43 +603,6 @@ export function GetInvolvedPage({ defaultChannel = 'volunteer' }: { defaultChann
                   onChange={(e) => setForm({ ...form, message: e.target.value })}
                   className="w-full px-3 py-2 text-sm border border-[#DCE8E2] rounded-md"
                 />
-              </div>
-
-              <div className="p-3.5 bg-[#F4F9F6] border border-[#DCE8E2] rounded-md space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label htmlFor="sub-cv-pdf" className="text-xs font-semibold text-[#153B3A]">
-                    Optional PDF CV / Supporting Proposal (Max 5 MB, Stored Privately)
-                  </label>
-                  {cvAttachment && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCvAttachment(null);
-                        setCvError(null);
-                      }}
-                      className="text-xs font-semibold text-red-700 hover:underline cursor-pointer"
-                    >
-                      Remove PDF
-                    </button>
-                  )}
-                </div>
-                <input
-                  id="sub-cv-pdf"
-                  type="file"
-                  accept=".pdf,application/pdf"
-                  onChange={handleCvFileChange}
-                  className="block w-full text-xs text-[#536765] file:mr-3 file:py-1.5 file:px-3 file:rounded file:border file:border-[#DCE8E2] file:text-xs file:font-semibold file:bg-white file:text-[#153B3A] hover:file:border-[#007F78]"
-                />
-                {cvAttachment && (
-                  <p className="text-xs text-[#007F78] font-medium">
-                    Attached: {cvAttachment.name} ({cvAttachment.sizeKb} KB)
-                  </p>
-                )}
-                {cvError && (
-                  <p role="alert" className="text-xs text-red-700">
-                    {cvError}
-                  </p>
-                )}
               </div>
 
               <div className="flex items-start gap-2.5 p-3.5 bg-[#F4F9F6] border border-[#DCE8E2] rounded-md">

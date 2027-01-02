@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpen, ExternalLink, HelpCircle, Send, ShieldCheck, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { botCheckFetch } from '../botCheck';
 import type { AiCitation } from '../shared/types';
 
 interface QaMessage {
@@ -47,7 +48,7 @@ export function QaAssistantDrawer() {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/ai/ask', {
+      const res = await botCheckFetch('/api/ai/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ question: trimmed, lang }),

@@ -2028,7 +2028,7 @@ export function UsersTab({
                 <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#DCE8E2]">
                   <input
                     type="password"
-                    placeholder="New password (8+ chars, letters + number)"
+                    placeholder="New password (12+ chars, letters + number)"
                     value={resetPassword}
                     onChange={(e) => setResetPassword(e.target.value)}
                     className="flex-1 min-w-[220px] px-3 py-1.5 text-xs border border-[#DCE8E2] rounded"
@@ -2108,7 +2108,7 @@ export function UsersTab({
             <input
               required
               type={showNewPw ? 'text' : 'password'}
-              placeholder="Password (8+ chars, letter + number)"
+              placeholder="Password (12+ chars, letter + number)"
               value={newUserForm.password}
               onChange={(e) => setNewUserForm({ ...newUserForm, password: e.target.value })}
               className="w-full px-3 py-2 pr-9 text-sm border border-[#DCE8E2] rounded-md"

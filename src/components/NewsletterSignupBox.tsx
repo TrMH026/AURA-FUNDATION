@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Mail } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { botCheckFetch } from '../botCheck';
 
 export function NewsletterSignupBox() {
   const { lang } = useApp();
@@ -16,7 +17,7 @@ export function NewsletterSignupBox() {
     setError(null);
     setSubmitting(true);
     try {
-      const res = await fetch('/api/newsletter/subscribe', {
+      const res = await botCheckFetch('/api/newsletter/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ email, consentGiven: consent, honeypot }),

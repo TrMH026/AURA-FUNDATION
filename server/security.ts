@@ -265,6 +265,9 @@ export function recordFailedLoginAttempt(key: string): void {
   } else if (nextCount >= 5) {
     lockedUntil = Date.now() + 5 * 60_000;
   }
+  // Attackers choose the keys, so the list must not grow without end. Oldest entries go first.
+  if (failedLogins.size >= 10_000) failedLogins.delete(failedLogins.keys().next().value!);
+  failedLogins.delete(key);
   failedLogins.set(key, { count: nextCount, lockedUntil });
 }
 
@@ -308,6 +311,9 @@ export function hashPassword(password: string): string {
   return `scrypt:${salt}:${derived}`;
 }
 
+/** Checked when the email is unknown, so the answer takes as long as for a real account. */
+export const UNKNOWN_USER_HASH = hashPassword(crypto.randomBytes(16).toString('hex'));
+
 export function verifyPassword(password: string, storedHash: string): boolean {
   const parts = storedHash.split(':');
   if (parts.length !== 3 || parts[0] !== 'scrypt') {
@@ -332,8 +338,11 @@ export function verifyEnvPasscode(candidate: string): boolean {
 }
 
 export function validateStrongPassword(password: string): { valid: boolean; reason?: string } {
-  if (!password || password.length < 8) {
-    return { valid: false, reason: 'Password must be at least 8 characters long.' };
+  if (!password || password.length < 12) {
+    return { valid: false, reason: 'Password must be at least 12 characters long.' };
+  }
+  if (password.length > 200) {
+    return { valid: false, reason: 'Password must be at most 200 characters long.' };
   }
   if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
     return {
@@ -431,26 +440,95 @@ export function requireModulePermission(module: AdminModule) {
   };
 }
 
+/** One home or phone owns a whole IPv6 /64, so its addresses must share one limit. */
+function visitorKey(ip: string): string {
+  if (!ip.includes(':') || ip.includes('.')) return ip.replace(/^::ffff:/i, '');
+  const [head, tail = ''] = ip.split('::').map((part) => part.split(':').filter(Boolean));
+  const zeros = Array(Math.max(0, 8 - head.length - tail.length)).fill('0');
+  return [...head, ...zeros, ...tail].slice(0, 4).join(':');
+}
+
 /**
- * Simple sliding-window in-memory rate limiter.
+ * Fixed-window in-memory rate limiter. Counts per visitor and route pattern, not per URL text:
+ * /api/auth/login/ and /API/auth/login reach the same route, and so does every guessed receipt code.
  */
 export function createRateLimiter(windowMs: number, maxRequests: number) {
-  const buckets = new Map<string, number[]>();
+  const counts = new Map<string, number>();
+  let windowEnds = 0;
   return (req: Request, res: Response, next: NextFunction): void => {
-    const ip = req.ip || req.socket.remoteAddress || 'unknown';
-    const key = `${ip}:${req.path}`;
     const now = Date.now();
-    const recent = (buckets.get(key) || []).filter((ts) => now - ts < windowMs);
-    if (recent.length >= maxRequests) {
+    if (now >= windowEnds) {
+      counts.clear();
+      windowEnds = now + windowMs;
+    }
+    const key = `${visitorKey(req.ip || 'unknown')} ${req.route?.path ?? ''}`;
+    const count = (counts.get(key) ?? 0) + 1;
+    counts.set(key, count);
+    if (count > maxRequests) {
+      res.setHeader('Retry-After', String(Math.ceil((windowEnds - now) / 1000)));
       res.status(429).json({
         error: 'Too many requests. Please wait briefly before trying again.',
       });
       return;
     }
-    recent.push(now);
-    buckets.set(key, recent);
     next();
   };
+}
+
+// ============================================================
+// BOT CHECK (proof of work, no third party, nothing for visitors to solve)
+// ============================================================
+const BOT_CHECK_BITS = 14; // about 16,000 hashes: roughly a second on a phone
+const BOT_CHECK_TTL_MS = 5 * 60_000;
+const usedBotChecks = new Map<string, number>();
+
+const signBotCheck = (payload: string) =>
+  crypto.createHmac('sha256', getSessionSigningSecret()).update(`bot.${payload}`).digest('hex');
+
+export function createBotCheck(): { token: string; bits: number } {
+  const payload = `${Date.now() + BOT_CHECK_TTL_MS}.${crypto.randomBytes(12).toString('hex')}`;
+  return { token: `${payload}.${signBotCheck(payload)}`, bits: BOT_CHECK_BITS };
+}
+
+export function consumeBotCheck(proof: string, nowMs = Date.now()): boolean {
+  const match = /^((\d{13})\.[0-9a-f]{24})\.([0-9a-f]{64}):\d{1,10}$/.exec(proof);
+  if (!match || Number(match[2]) < nowMs || !safeStringEqual(match[3], signBotCheck(match[1]))) return false;
+  if (crypto.createHash('sha256').update(proof).digest().readUInt32BE(0) >= 2 ** (32 - BOT_CHECK_BITS)) return false;
+  for (const [key, expiresAt] of usedBotChecks) {
+    if (expiresAt >= nowMs) break; // oldest first
+    usedBotChecks.delete(key);
+  }
+  if (usedBotChecks.has(match[1])) return false;
+  usedBotChecks.set(match[1], nowMs + BOT_CHECK_TTL_MS);
+  return true;
+}
+
+export function requireBotCheck(req: Request, res: Response, next: NextFunction): void {
+  if (consumeBotCheck(req.get('X-Bot-Check') ?? '')) {
+    next();
+    return;
+  }
+  res.status(403).json({ error: 'The automatic bot check did not pass. Reload the page and try again.' });
+}
+
+// Companies that copy sites to train AI models. Search engines and AI search stay welcome: they bring visitors.
+export const AI_TRAINING_BOTS = [
+  'GPTBot', 'ClaudeBot', 'CCBot', 'Bytespider', 'Meta-ExternalAgent', 'Amazonbot', 'Diffbot', 'omgili', 'ImagesiftBot',
+];
+const AI_TRAINING_PATTERN = new RegExp(AI_TRAINING_BOTS.join('|'), 'i');
+// Files that never exist here but that scanners ask every site for.
+const SCANNER_PATTERN = /\/\.(?!well-known\/)|^\/(wp-|phpmyadmin|cgi-bin)|\.(php|aspx?|jsp|cgi|env|sql|bak|old|ini|log|ya?ml|tar|gz|zip|db)$/i;
+
+export function blockUnwantedBots(req: Request, res: Response, next: NextFunction): void {
+  if (SCANNER_PATTERN.test(req.path)) {
+    res.status(404).type('text/plain').send('Not found.');
+    return;
+  }
+  if (req.path !== '/robots.txt' && AI_TRAINING_PATTERN.test(req.get('User-Agent') ?? '')) {
+    res.status(403).type('text/plain').send('Automated copying for AI training is not allowed.');
+    return;
+  }
+  next();
 }
 
 export function generateSafeId(prefix: string): string {

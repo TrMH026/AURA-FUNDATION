@@ -61,10 +61,14 @@ import {
   getMonthlyCostCapUsd,
 } from './server/ai.ts';
 import {
+  AI_TRAINING_BOTS,
   type AuthedRequest,
+  UNKNOWN_USER_HASH,
+  blockUnwantedBots,
   buildOtpAuthUri,
   clearFailedLoginAttempts,
   consumeTotpCode,
+  createBotCheck,
   createMfaChallengeToken,
   createRateLimiter,
   createSessionToken,
@@ -78,6 +82,7 @@ import {
   hashPassword,
   recordFailedLoginAttempt,
   requireAuth,
+  requireBotCheck,
   requireModulePermission,
   revokeSessionToken,
   safeStringEqual,
@@ -124,17 +129,7 @@ if (isProd && (process.env.FIELD_ENCRYPTION_KEY || '').trim().length < 16) {
 const app = express();
 app.set('trust proxy', 1);
 app.disable('x-powered-by');
-app.use(saveBeforeResponding);
-const standardJsonParser = express.json({ limit: '2mb' });
-const uploadJsonParser = express.json({ limit: '20mb' });
-app.use((req, res, next) => {
-  if (req.path === '/api/admin/upload') {
-    uploadJsonParser(req, res, next);
-  } else {
-    standardJsonParser(req, res, next);
-  }
-});
-
+if (isProd) app.set('env', 'production'); // otherwise error pages show server file paths
 // Security headers
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -151,12 +146,31 @@ app.use((req, res, next) => {
   if (req.secure || req.headers['x-forwarded-proto'] === 'https') {
     res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   }
+  if (isProd) res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  if (/^\/(api|admin)(\/|$)/i.test(req.path)) res.setHeader('X-Robots-Tag', 'noindex');
+  // Receipts, sessions and staff data must not stay in browser or proxy caches.
+  if (/^\/api\/(?!public\/bootstrap)/i.test(req.path)) res.setHeader('Cache-Control', 'no-store');
   next();
 });
 
+if (isProd) app.use(blockUnwantedBots); // in dev, Vite serves files from /node_modules/.vite
+app.use('/api', createRateLimiter(60_000, 300));
+app.use(saveBeforeResponding);
+
+// Staff requests are checked before their body is read, so strangers cannot make the server parse 20 MB.
+app.use('/api/admin/upload', requireAuth, express.json({ limit: '20mb' }));
+app.use('/api/admin', requireAuth, express.json({ limit: '2mb' }));
+app.use(express.json({ limit: '100kb' }));
+
 const authLimiter = createRateLimiter(60_000, 20);
 const publicWriteLimiter = createRateLimiter(60_000, 30);
+const codeLookupLimiter = createRateLimiter(60_000, 20);
 const aiPublicLimiter = createRateLimiter(60_000, 12);
+const aiDailyLimiter = createRateLimiter(24 * 60 * 60_000, 100);
+
+app.get('/api/bot-check', (_req, res) => {
+  res.json(createBotCheck());
+});
 
 /** Express 4 does not catch rejected promises; without this one would stop the whole server. */
 function asyncRoute(handler: (req: AuthedRequest, res: express.Response) => Promise<void>): express.RequestHandler {
@@ -218,6 +232,10 @@ app.get('/robots.txt', (_req, res) => {
       'Allow: /',
       'Disallow: /admin',
       'Disallow: /api/admin',
+      '',
+      ...[...AI_TRAINING_BOTS, 'Google-Extended', 'Applebot-Extended'].map((bot) => `User-agent: ${bot}`),
+      'Disallow: /',
+      '',
       `Sitemap: ${baseUrl.replace(/\/$/, '')}/sitemap.xml`,
     ].join('\n'),
   );
@@ -342,7 +360,7 @@ app.get('/api/public/iati.xml', (_req, res) => {
   res.type('application/xml').send(xml);
 });
 
-app.get('/api/public/verify-authenticity', (req, res) => {
+app.get('/api/public/verify-authenticity', codeLookupLimiter, (req, res) => {
   const code = sanitizeText(String(req.query.code || ''), 120).trim();
   if (!code || code.length < 4) {
     res.status(400).json({ error: 'Please enter a Donation Reference, Certificate ID, or Document ID/SHA-256.' });
@@ -400,7 +418,7 @@ app.get('/api/public/verify-authenticity', (req, res) => {
   });
 });
 
-app.post('/api/community-verifications', publicWriteLimiter, (req, res) => {
+app.post('/api/community-verifications', publicWriteLimiter, requireBotCheck, (req, res) => {
   const b = req.body || {};
   if (b.honeypot && String(b.honeypot).trim().length > 0) {
     res.status(400).json({ error: 'Invalid submission.' });
@@ -535,7 +553,7 @@ app.get('/api/public/donations/recent', (_req, res) => {
   });
 });
 
-app.get('/api/public/donations/receipt/:referenceCode', (req, res) => {
+app.get('/api/public/donations/receipt/:referenceCode', codeLookupLimiter, (req, res) => {
   const ref = sanitizeText(req.params.referenceCode, 60);
   const row = db
     .prepare('SELECT * FROM donations WHERE reference_code = ?')
@@ -574,7 +592,7 @@ app.get('/api/public/donations/receipt/:referenceCode', (req, res) => {
 // SECURE SANDBOX DONATION FLOW (Server-Side Confirmation & Reconciliation)
 // ============================================================
 
-app.post('/api/donations/process', publicWriteLimiter, (req, res) => {
+app.post('/api/donations/process', publicWriteLimiter, requireBotCheck, (req, res) => {
   const body = req.body || {};
   // Honeypot anti-spam check
   if (body.websiteUrl && String(body.websiteUrl).trim().length > 0) {
@@ -787,7 +805,7 @@ app.post('/api/donations/process', publicWriteLimiter, (req, res) => {
 // DONOR SELF-SERVICE PORTAL (/my-gift), P2P, VOLUNTEERS, NEWSLETTER & PUBLIC AI Q&A
 // ============================================================
 
-app.post('/api/my-gift/lookup', publicWriteLimiter, (req, res) => {
+app.post('/api/my-gift/lookup', publicWriteLimiter, requireBotCheck, (req, res) => {
   const b = req.body || {};
   const referenceCode = sanitizeText(b.referenceCode, 60).toUpperCase();
   const donorEmail = sanitizeText(b.donorEmail, 160).toLowerCase();
@@ -831,7 +849,7 @@ app.post('/api/my-gift/lookup', publicWriteLimiter, (req, res) => {
   });
 });
 
-app.post('/api/my-gift/cancel', publicWriteLimiter, (req, res) => {
+app.post('/api/my-gift/cancel', publicWriteLimiter, requireBotCheck, (req, res) => {
   const b = req.body || {};
   const referenceCode = sanitizeText(b.referenceCode, 60).toUpperCase();
   const donorEmail = sanitizeText(b.donorEmail, 160).toLowerCase();
@@ -856,7 +874,7 @@ app.post('/api/my-gift/cancel', publicWriteLimiter, (req, res) => {
   res.json({ ok: true, recurringCancelledAt: cancelledAt });
 });
 
-app.post('/api/fundraisers', publicWriteLimiter, (req, res) => {
+app.post('/api/fundraisers', publicWriteLimiter, requireBotCheck, (req, res) => {
   const b = req.body || {};
   if (b.honeypot && String(b.honeypot).trim().length > 0) {
     res.status(400).json({ error: 'Invalid submission.' });
@@ -913,7 +931,7 @@ app.post('/api/fundraisers', publicWriteLimiter, (req, res) => {
   });
 });
 
-app.post('/api/volunteer-hours', publicWriteLimiter, (req, res) => {
+app.post('/api/volunteer-hours', publicWriteLimiter, requireBotCheck, (req, res) => {
   const b = req.body || {};
   if (b.honeypot && String(b.honeypot).trim().length > 0) {
     res.status(400).json({ error: 'Invalid submission.' });
@@ -957,7 +975,7 @@ app.post('/api/volunteer-hours', publicWriteLimiter, (req, res) => {
   });
 });
 
-app.post('/api/newsletter/subscribe', publicWriteLimiter, (req, res) => {
+app.post('/api/newsletter/subscribe', publicWriteLimiter, requireBotCheck, (req, res) => {
   const b = req.body || {};
   if (b.honeypot && String(b.honeypot).trim().length > 0) {
     res.status(400).json({ error: 'Invalid subscription.' });
@@ -1002,7 +1020,7 @@ app.post('/api/newsletter/subscribe', publicWriteLimiter, (req, res) => {
   });
 });
 
-app.get('/api/newsletter/confirm/:token', (req, res) => {
+app.get('/api/newsletter/confirm/:token', codeLookupLimiter, (req, res) => {
   const token = sanitizeText(req.params.token, 80);
   const row = db.prepare('SELECT id, email, unsubscribe_token FROM newsletter_subscribers WHERE confirm_token = ?').get(token) as
     | { id: string; email: string; unsubscribe_token: string }
@@ -1023,7 +1041,7 @@ app.get('/api/newsletter/confirm/:token', (req, res) => {
   res.redirect('/?newsletter=confirmed');
 });
 
-app.get('/api/newsletter/unsubscribe/:token', (req, res) => {
+app.get('/api/newsletter/unsubscribe/:token', codeLookupLimiter, (req, res) => {
   // The address is only kept while subscribed. A second click on the link gets the same answer.
   db.prepare('DELETE FROM newsletter_subscribers WHERE unsubscribe_token = ?').run(sanitizeText(req.params.token, 80));
   if (req.headers.accept?.includes('application/json')) {
@@ -1033,7 +1051,7 @@ app.get('/api/newsletter/unsubscribe/:token', (req, res) => {
   res.redirect('/?newsletter=unsubscribed');
 });
 
-app.post('/api/ai/ask', aiPublicLimiter, async (req, res) => {
+app.post('/api/ai/ask', aiPublicLimiter, aiDailyLimiter, requireBotCheck, async (req, res) => {
   const b = req.body || {};
   const question = sanitizeText(b.question, 600);
   const lang = b.lang === 'bn' ? 'bn' : 'en';
@@ -1056,6 +1074,8 @@ app.post('/api/ai/ask', aiPublicLimiter, async (req, res) => {
 const VALID_FORM_TYPES = new Set([
   'volunteer',
   'professional-volunteer',
+  'membership',
+  'careers',
   'internship',
   'community',
   'partnership',
@@ -1065,7 +1085,7 @@ const VALID_FORM_TYPES = new Set([
   'contact',
 ]);
 
-app.post('/api/submissions', publicWriteLimiter, (req, res) => {
+app.post('/api/submissions', publicWriteLimiter, requireBotCheck, (req, res) => {
   const body = req.body || {};
   if (body.honeypot && String(body.honeypot).trim().length > 0) {
     res.status(400).json({ error: 'Invalid form submission.' });
@@ -1119,7 +1139,7 @@ app.post('/api/submissions', publicWriteLimiter, (req, res) => {
   });
 });
 
-app.post('/api/safeguarding/report', publicWriteLimiter, (req, res) => {
+app.post('/api/safeguarding/report', publicWriteLimiter, requireBotCheck, (req, res) => {
   const body = req.body || {};
   if (body.honeypot && String(body.honeypot).trim().length > 0) {
     res.status(400).json({ error: 'Invalid submission.' });
@@ -1190,7 +1210,7 @@ app.get('/api/auth/status', (_req, res) => {
   });
 });
 
-app.post('/api/auth/claim-admin', authLimiter, (req, res) => {
+app.post('/api/auth/claim-admin', authLimiter, requireBotCheck, (req, res) => {
   const body = req.body || {};
   const email = sanitizeText(body.email, 160).toLowerCase();
   const fullName = sanitizeText(body.fullName, 120);
@@ -1261,7 +1281,7 @@ app.post('/api/auth/claim-admin', authLimiter, (req, res) => {
   res.status(201).json({ token, user: created });
 });
 
-app.post('/api/auth/login', authLimiter, (req, res) => {
+app.post('/api/auth/login', authLimiter, requireBotCheck, (req, res) => {
   const body = req.body || {};
   const email = sanitizeText(body.email, 160).toLowerCase();
   const password = typeof body.password === 'string' ? body.password : '';
@@ -1279,7 +1299,7 @@ app.post('/api/auth/login', authLimiter, (req, res) => {
     .prepare('SELECT * FROM admin_users WHERE email = ?')
     .get(email) as Record<string, unknown> | undefined;
 
-  if (!row || !verifyPassword(password, String(row.password_hash))) {
+  if (!verifyPassword(password, String(row?.password_hash ?? UNKNOWN_USER_HASH)) || !row) {
     recordFailedLoginAttempt(lockoutKey);
     res.status(401).json({ error: 'Invalid email or password.' });
     return;
@@ -1320,7 +1340,8 @@ app.post('/api/auth/verify-mfa', authLimiter, (req, res) => {
     res.status(401).json({ error: 'Two-factor challenge expired or invalid. Please sign in again.' });
     return;
   }
-  const lockoutKey = `mfa:${parsed.email}|${req.ip || 'unknown'}`;
+  // Not per IP: only someone who knows the password gets here, and they could switch addresses.
+  const lockoutKey = `mfa:${parsed.email}`;
   const lockStatus = getLoginLockoutStatus(lockoutKey);
   if (lockStatus.locked) {
     res.status(429).json({

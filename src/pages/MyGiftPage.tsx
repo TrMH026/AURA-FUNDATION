@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Award, Ban, CheckCircle2, Printer, Search, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { botCheckFetch } from '../botCheck';
 import type { CurrencyCode, HonoureeOccasion } from '../shared/types';
 import { formatCurrencyBdt } from '../shared/auraLogic';
 import { HonoureeCertificateModal } from '../components/HonoureeCertificateModal';
@@ -47,7 +48,7 @@ export function MyGiftPage() {
     setError(null);
     setCancelMessage(null);
     try {
-      const res = await fetch('/api/my-gift/lookup', {
+      const res = await botCheckFetch('/api/my-gift/lookup', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ referenceCode: referenceCode.trim(), donorEmail: donorEmail.trim() }),
@@ -68,7 +69,7 @@ export function MyGiftPage() {
     setCancelling(true);
     setError(null);
     try {
-      const res = await fetch('/api/my-gift/cancel', {
+      const res = await botCheckFetch('/api/my-gift/cancel', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ referenceCode: gift.referenceCode, donorEmail: donorEmail.trim() }),

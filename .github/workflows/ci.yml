@@ -10,6 +10,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: No database, key or environment files in the repository
+        run: |
+          if git ls-files | grep -E '(^|/)(data|\.aistudio)/|\.(db|db-wal|db-shm|aurabk|pem|key)$|(^|/)\.env($|\.)' | grep -v '^\.env\.example$'; then
+            echo '::error::Private files were committed. Treat every key in them as leaked.'
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 24

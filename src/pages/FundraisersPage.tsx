@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeft, CheckCircle2, HandHeart, PlusCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { botCheckFetch } from '../botCheck';
 import { formatCurrencyBdt } from '../shared/auraLogic';
 import { ScrollRevealProgress } from '../components/ScrollReveal';
 import { NakshiKanthaDivider } from '../components/NakshiKanthaDivider';
@@ -42,7 +43,7 @@ export function FundraisersPage({ slug }: { slug?: string }) {
     setError(null);
     setSubmittedNotice(null);
     try {
-      const res = await fetch('/api/fundraisers', {
+      const res = await botCheckFetch('/api/fundraisers', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

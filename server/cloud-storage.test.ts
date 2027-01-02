@@ -8,6 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { after } from 'node:test';
 import Database from 'better-sqlite3';
+import { botCheckFetch } from '../src/botCheck.ts';
 
 // Real server processes against a small stand-in for the Cloud Storage API. Each start gets an empty
 // folder, as on Cloud Run.
@@ -68,7 +69,7 @@ async function start(...args: string[]) {
   });
   const base = `http://127.0.0.1:${port}`;
   const subscribe = (email: string) =>
-    fetch(`${base}/api/newsletter/subscribe`, {
+    botCheckFetch(`${base}/api/newsletter/subscribe`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, consentGiven: true }),
@@ -120,14 +121,15 @@ test('uploads, backups and deletes use the bucket, so another instance sees them
   const server = await start();
   let token = '';
   const api = async (method: string, url: string, body?: object) => {
-    const res = await fetch(server.base + url, {
+    const send = url === '/api/auth/claim-admin' ? botCheckFetch : fetch;
+    const res = await send(server.base + url, {
       method,
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
       body: body && JSON.stringify(body),
     });
     return { status: res.status, json: (await res.json()) as Record<string, any> };
   };
-  const claim = { email: 'a@t.org', fullName: 'Admin', password: 'Testpass123', setupCode: 'test-setup-code' };
+  const claim = { email: 'a@t.org', fullName: 'Admin', password: 'Testpass12345', setupCode: 'test-setup-code' };
   token = (await api('POST', '/api/auth/claim-admin', claim)).json.token;
   const { secret } = (await api('POST', '/api/auth/totp/setup')).json;
   assert.equal((await api('POST', '/api/auth/totp/confirm', { code: generateTotpCode(secret) })).status, 200);

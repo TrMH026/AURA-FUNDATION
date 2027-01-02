@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, MessageSquare, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { botCheckFetch } from '../botCheck';
 import { NakshiKanthaDivider } from '../components/NakshiKanthaDivider';
 
 export function CommunityVoicePage() {
@@ -33,7 +34,7 @@ export function CommunityVoicePage() {
     setSubmitMessage(null);
     setSubmitError(null);
     try {
-      const res = await fetch('/api/community-verifications', {
+      const res = await botCheckFetch('/api/community-verifications', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

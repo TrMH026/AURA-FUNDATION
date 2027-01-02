@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { CheckCircle2, Lock, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { useApp } from '../context/AppContext';
+import { botCheckFetch } from '../botCheck';
 import { formatCurrencyBdt } from '../shared/auraLogic';
 
 const CONCERN_TYPES = [
@@ -53,7 +54,7 @@ export function TransparencyPage({ focusSafeguarding = false }: { focusSafeguard
     setVerSubmitting(true);
     setVerResult({});
     try {
-      const res = await fetch('/api/submissions', {
+      const res = await botCheckFetch('/api/submissions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -92,7 +93,7 @@ export function TransparencyPage({ focusSafeguarding = false }: { focusSafeguard
     setSafeSubmitting(true);
     setSafeResult({});
     try {
-      const res = await fetch('/api/safeguarding/report', {
+      const res = await botCheckFetch('/api/safeguarding/report', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(safeForm),

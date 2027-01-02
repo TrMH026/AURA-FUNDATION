@@ -262,7 +262,8 @@ export async function answerPublicQuestion(rawQuestion: string, lang: Language):
     };
   }
 
-  const { cleanedText: safeQuestion } = redactPiiForAi(trimmed);
+  // Without angle brackets a question cannot close its <untrusted_question> tag and pose as instructions.
+  const safeQuestion = redactPiiForAi(trimmed).cleanedText.replace(/[<>]/g, ' ');
   const client = getGeminiClient();
   if (!client) {
     throw new AiServiceError(
@@ -308,7 +309,7 @@ export async function answerPublicQuestion(rawQuestion: string, lang: Language):
       model: 'gemini-4-hydrogen',
       system_instruction: systemInstruction,
       input: inputPayload,
-      generation_config: { thinking_level: 'low' },
+      generation_config: { thinking_level: 'low', max_output_tokens: 2048 },
       store: false,
       response_format: {
         type: 'text',
