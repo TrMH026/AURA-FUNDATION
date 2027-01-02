@@ -3,10 +3,15 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  FolderKanban,
+  Handshake,
+  HeartHandshake,
+  Landmark,
   Pause,
   Play,
   QrCode,
   ShieldCheck,
+  Users,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { isSafeUrl } from '../shared/auraLogic';
@@ -946,42 +951,140 @@ export function HomePage() {
       </section>
 
       {/* SECTION 10: GET INVOLVED PATHWAYS */}
-      <section className="bg-[#153B3A] text-white">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-          <div className="max-w-2xl space-y-3 mb-10">
-            <p className="text-xs font-mono tracking-wider text-[#A7D957] uppercase">
-              {copy.secondaryTagline}
-            </p>
-            <h2 className="font-serif text-3xl text-white">{copy.sections.getInvolved}</h2>
-            <p className="text-sm text-white/80 leading-relaxed">
-              Whether you are an individual supporter, skilled volunteer, student researcher, corporate CSR lead, or institutional donor, there is a clear and accountable pathway to collaborate.
-            </p>
+      <section className="bg-[#153B3A] text-white border-t-4 border-[#42B86B]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 lg:py-20">
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+            <div className="max-w-2xl space-y-3">
+              <p className="text-xs font-mono font-semibold tracking-wider text-[#A7D957] uppercase">
+                {copy.secondaryTagline}
+              </p>
+              <h2 className="editorial-headline text-3xl sm:text-4xl font-bold text-white">
+                {copy.sections.getInvolved}
+              </h2>
+              <p className="text-sm sm:text-base text-white/95 leading-relaxed">
+                {lang === 'bn'
+                  ? 'ব্যক্তিগত দাতা, দক্ষ স্বেচ্ছাসেবক, শিক্ষার্থী গবেষক, কর্পোরেট সিএসআর অথবা প্রাতিষ্ঠানিক দাতা—সবার জন্য স্পষ্ট ও জবাবদিহিমূলক অংশগ্রহণের পথ রয়েছে।'
+                  : 'Whether you are an individual supporter, skilled volunteer, student researcher, corporate CSR lead, or institutional donor, there is a clear and accountable pathway to collaborate.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate('/get-involved')}
+              className="inline-flex items-center gap-2 px-5 py-3 text-sm font-semibold text-[#153B3A] bg-[#A7D957] hover:bg-[#b8e46b] rounded-md transition-colors cursor-pointer self-start lg:self-auto shrink-0 shadow-sm"
+            >
+              <span>{lang === 'bn' ? 'সব অংশগ্রহণ পথ দেখুন' : 'Explore All Pathways'}</span>
+              <ArrowRight className="w-4 h-4" aria-hidden="true" />
+            </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
             {[
-              { title: 'Donate', desc: 'Support a restricted project or general fund with verified receipts.', href: '/donate' },
-              { title: 'Volunteer', desc: 'Join community field initiatives or contribute professional skills.', href: '/get-involved#forms' },
-              { title: 'Partner', desc: 'Co-implement local development, climate, or health programs.', href: '/get-involved#partnerships' },
-              { title: 'Support a Project', desc: 'Track progress by Project ID and scan public QR records.', href: '/projects' },
-              { title: 'Institutional Grants', desc: 'Review legal verification, MOA objectives, and grant readiness.', href: '/transparency#verify' },
-            ].map((item) => (
-              <button
-                key={item.title}
-                type="button"
-                onClick={() => navigate(item.href)}
-                className="text-left p-5 rounded-lg border border-white/15 bg-white/5 hover:bg-white/10 transition-colors flex flex-col justify-between gap-4 cursor-pointer"
-              >
-                <div className="space-y-2">
-                  <h3 className="font-serif text-lg text-white">{item.title}</h3>
-                  <p className="text-xs text-white/75 leading-relaxed">{item.desc}</p>
-                </div>
-                <span className="text-xs font-semibold text-[#A7D957] inline-flex items-center gap-1">
-                  <span>Proceed</span>
-                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                </span>
-              </button>
-            ))}
+              {
+                title: lang === 'bn' ? 'অনুদান দিন' : 'Donate',
+                desc:
+                  lang === 'bn'
+                    ? 'যাচাইকৃত রসিদসহ নির্দিষ্ট প্রকল্প বা সাধারণ তহবিলে সহায়তা করুন।'
+                    : 'Support a restricted project or general fund with verified receipts.',
+                cta: lang === 'bn' ? 'অনুদান করুন' : 'Donate Now',
+                href: '/donate',
+                icon: HeartHandshake,
+                featured: true,
+              },
+              {
+                title: lang === 'bn' ? 'স্বেচ্ছাসেবক হোন' : 'Volunteer',
+                desc:
+                  lang === 'bn'
+                    ? 'মাঠপর্যায়ের উদ্যোগে যুক্ত হোন অথবা পেশাগত দক্ষতা দিয়ে সহায়তা করুন।'
+                    : 'Join community field initiatives or contribute professional skills.',
+                cta: lang === 'bn' ? 'নিবন্ধন করুন' : 'Join Volunteer Team',
+                href: '/get-involved#forms',
+                icon: Users,
+                featured: false,
+              },
+              {
+                title: lang === 'bn' ? 'অংশীদার হন' : 'Partner',
+                desc:
+                  lang === 'bn'
+                    ? 'স্থানীয় উন্নয়ন, জলবায়ু বা স্বাস্থ্য কর্মসূচি যৌথভাবে বাস্তবায়ন করুন।'
+                    : 'Co-implement local development, climate, or health programs.',
+                cta: lang === 'bn' ? 'অংশীদারিত্ব প্রস্তাব' : 'Explore Partnership',
+                href: '/get-involved#partnerships',
+                icon: Handshake,
+                featured: false,
+              },
+              {
+                title: lang === 'bn' ? 'প্রকল্পে সহায়তা করুন' : 'Support a Project',
+                desc:
+                  lang === 'bn'
+                    ? 'প্রকল্প আইডি দিয়ে অগ্রগতি ও কিউআর রেকর্ড সরাসরি যাচাই করুন।'
+                    : 'Track progress by Project ID and scan public QR records.',
+                cta: lang === 'bn' ? 'প্রকল্প দেখুন' : 'View Projects',
+                href: '/projects',
+                icon: FolderKanban,
+                featured: false,
+              },
+              {
+                title: lang === 'bn' ? 'প্রাতিষ্ঠানিক অনুদান' : 'Institutional Grants',
+                desc:
+                  lang === 'bn'
+                    ? 'আইনি যাচাই, নিবন্ধিত উদ্দেশ্য ও অনুদান প্রস্তুতি পর্যালোচনা করুন।'
+                    : 'Review legal verification, MOA objectives, and grant readiness.',
+                cta: lang === 'bn' ? 'যাচাই পোর্টাল' : 'Review Readiness',
+                href: '/transparency#verify',
+                icon: Landmark,
+                featured: false,
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.href}
+                  type="button"
+                  onClick={() => navigate(item.href)}
+                  className={`group text-left p-5 rounded-xl bg-white text-[#153B3A] border shadow-md hover:shadow-xl hover:-translate-y-0.5 transition-all flex flex-col justify-between gap-5 cursor-pointer ${
+                    item.featured
+                      ? 'border-[#A7D957] ring-2 ring-[#A7D957]/60'
+                      : 'border-[#DCE8E2] hover:border-[#42B86B]'
+                  }`}
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center justify-center w-10 h-10 rounded-lg border ${
+                          item.featured
+                            ? 'bg-[#007F78] text-white border-[#007F78]'
+                            : 'bg-[#F4F9F6] text-[#007F78] border-[#DCE8E2] group-hover:bg-[#007F78] group-hover:text-white group-hover:border-[#007F78]'
+                        } transition-colors`}
+                      >
+                        <Icon className="w-5 h-5" aria-hidden="true" />
+                      </span>
+                      {item.featured && (
+                        <span className="text-[11px] font-mono font-semibold uppercase tracking-wide text-[#007F78] bg-[#F4F9F6] border border-[#DCE8E2] px-2 py-0.5 rounded">
+                          {lang === 'bn' ? 'প্রাথমিক' : 'Priority'}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="editorial-headline text-xl font-bold text-[#153B3A] leading-snug">
+                      {item.title}
+                    </h3>
+                    <p className="text-xs sm:text-sm text-[#536765] leading-relaxed">
+                      {item.desc}
+                    </p>
+                  </div>
+
+                  <span
+                    className={`w-full inline-flex items-center justify-between px-3.5 py-2.5 rounded-md text-xs font-semibold transition-colors ${
+                      item.featured
+                        ? 'bg-[#007F78] text-white group-hover:bg-[#006660]'
+                        : 'bg-[#F4F9F6] text-[#007F78] border border-[#DCE8E2] group-hover:bg-[#007F78] group-hover:text-white group-hover:border-[#007F78]'
+                    }`}
+                  >
+                    <span>{item.cta}</span>
+                    <ArrowRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  </span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </section>

@@ -738,7 +738,9 @@ export type SocialPlatformKey =
   | 'facebook'
   | 'linkedin'
   | 'instagram'
-  | 'youtube';
+  | 'youtube'
+  | 'tiktok'
+  | 'x';
 
 export interface SocialChannelItem {
   key: SocialPlatformKey;
@@ -798,11 +800,13 @@ export function buildSocialConnectItems(
     });
   }
 
-  const platforms: Array<{ key: 'facebook' | 'linkedin' | 'instagram' | 'youtube'; label: string; labelBn: string }> = [
+  const platforms: Array<{ key: 'facebook' | 'linkedin' | 'instagram' | 'youtube' | 'tiktok' | 'x'; label: string; labelBn: string }> = [
     { key: 'facebook', label: 'Facebook', labelBn: 'ফেসবুক' },
     { key: 'linkedin', label: 'LinkedIn', labelBn: 'লিংকডইন' },
     { key: 'instagram', label: 'Instagram', labelBn: 'ইনস্টাগ্রাম' },
     { key: 'youtube', label: 'YouTube', labelBn: 'ইউটিউব' },
+    { key: 'tiktok', label: 'TikTok', labelBn: 'টিকটক' },
+    { key: 'x', label: 'X', labelBn: 'এক্স' },
   ];
 
   for (const p of platforms) {
@@ -845,4 +849,34 @@ export function getPartnerInputError(p: {
     return 'Record where the written permission is filed before publishing this partner.';
   }
   return null;
+}
+
+const DISTRICT_COORDINATES: Record<string, { x: number; y: number; division: string }> = {
+  dhaka: { x: 198, y: 248, division: 'Dhaka' },
+  gazipur: { x: 204, y: 218, division: 'Dhaka' },
+  tangail: { x: 170, y: 202, division: 'Dhaka' },
+  narayanganj: { x: 212, y: 262, division: 'Dhaka' },
+  mymensingh: { x: 198, y: 148, division: 'Mymensingh' },
+  satkhira: { x: 108, y: 372, division: 'Khulna' },
+  khulna: { x: 132, y: 365, division: 'Khulna' },
+  sylhet: { x: 318, y: 148, division: 'Sylhet' },
+  chattogram: { x: 320, y: 356, division: 'Chattogram' },
+  chittagong: { x: 320, y: 356, division: 'Chattogram' },
+  coxsbazar: { x: 342, y: 422, division: 'Chattogram' },
+  rajshahi: { x: 96, y: 194, division: 'Rajshahi' },
+  rangpur: { x: 118, y: 78, division: 'Rangpur' },
+  barishal: { x: 204, y: 368, division: 'Barishal' },
+};
+
+export function resolveDistrictCoordinates(district: string): { x: number; y: number; division: string } {
+  const key = (district || '').toLowerCase().replace(/[^a-z]/g, '');
+  if (DISTRICT_COORDINATES[key]) {
+    return DISTRICT_COORDINATES[key];
+  }
+  for (const [known, coords] of Object.entries(DISTRICT_COORDINATES)) {
+    if (key.includes(known) || known.includes(key)) {
+      return coords;
+    }
+  }
+  return { x: 198, y: 248, division: 'Dhaka' };
 }

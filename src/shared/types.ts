@@ -410,6 +410,8 @@ export interface SubmissionItem {
   formType:
     | 'volunteer'
     | 'professional-volunteer'
+    | 'membership'
+    | 'careers'
     | 'internship'
     | 'community'
     | 'partnership'
@@ -423,6 +425,7 @@ export interface SubmissionItem {
   district: string;
   subject: string;
   message: string;
+  attachmentName?: string;
   consentGiven: boolean;
   status: 'New' | 'In Review' | 'Responded' | 'Archived';
   createdAt: string;
@@ -474,6 +477,8 @@ export interface LegalProfile {
     instagram: string;
     youtube: string;
     whatsapp: string;
+    tiktok?: string;
+    x?: string;
   };
   paymentMethods: Array<{
     id: string;
@@ -576,6 +581,20 @@ export interface GalleryPhoto {
   captionBn: string;
   photoPlace: string;
   photoDate: string;
+}
+
+export interface GalleryVideoItem {
+  id: string;
+  titleEn: string;
+  titleBn: string;
+  category: string;
+  videoUrl: string;
+  thumbnailUrl: string;
+  location: string;
+  recordedDate: string;
+  descriptionEn: string;
+  descriptionBn: string;
+  status: WorkflowStatus;
 }
 
 export interface UploadedFileItem {
